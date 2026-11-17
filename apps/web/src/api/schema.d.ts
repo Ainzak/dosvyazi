@@ -6320,6 +6320,10 @@ export interface components {
             email: string;
             displayName: string;
         };
+        VoiceChannelMember: {
+            userId: string;
+            displayName: string;
+        };
         VoiceChannelPolicy: {
             /** Format: uuid */
             id: string;
@@ -6334,6 +6338,7 @@ export interface components {
             canConnect: boolean;
             /** Format: int32 */
             participants: number | string;
+            members?: null | components["schemas"]["VoiceChannelMember"][];
         };
         VoiceJoinDto: {
             leaseId: string;

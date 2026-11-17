@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router';
@@ -8,12 +9,21 @@ import { useI18n } from '../../i18n/LocaleContext';
 import { AttachmentDownload } from './AttachmentDownload';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 
-export function NotificationPreference({ scope }: { scope: api.Scope }) {
+/** With `icon`, renders as a compact header button whose panel opens below it. */
+export function NotificationPreference({ scope, icon }: { scope: api.Scope; icon?: ReactNode }) {
   const { t } = useI18n(); const client = useQueryClient(); const key = [...api.navigationKeys(scope.user), scope.kind, scope.container, 'preference'];
   const data = useQuery({ queryKey: key, queryFn: ({ signal }) => api.preference(scope, signal) });
   const command = useRef({ mode: '', id: crypto.randomUUID() });
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    // The header version behaves like a popover: an outside click closes it.
+    if (!icon) return;
+    const outside = (event: PointerEvent) => { if (panel.current?.open && event.target instanceof Node && !panel.current.contains(event.target)) panel.current.open = false; };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [icon]);
   const save = useMutation({ mutationFn: (mode: string) => { if (mode !== command.current.mode) command.current = { mode, id: crypto.randomUUID() }; return api.setPreference(scope, mode, command.current.id); }, onSuccess: value => { client.setQueryData(key, value); void client.invalidateQueries({ queryKey: [...api.navigationKeys(scope.user), 'notices'] }); } });
-  return <details className="conversation-notifications"><summary>{t('Notification settings')}</summary><label>{t('Notify me about')}<select aria-label={t('Notify me about')} value={data.data?.mode ?? ''} disabled={!data.data || data.isError || save.isPending} onChange={e => save.mutate(e.target.value)}><option value="" disabled>{t('Loading…')}</option><option value="all">{t('All new messages')}</option><option value="mentions">{t('Mentions and replies')}</option><option value="quiet">{t('Quiet')}</option></select></label><small>{t('In-app notifications only. Unread counts are unchanged. Changes affect new messages; edits do not notify again.')}</small>{(data.error || save.error) && <p role="alert">{t((data.error || save.error)!.message)}</p>}</details>;
+  return <details ref={panel} className={`conversation-notifications${icon ? ' is-compact' : ''}`}><summary aria-label={icon ? t('Notification settings') : undefined} title={icon ? t('Notification settings') : undefined}>{icon ?? t('Notification settings')}</summary><div className="conversation-notification-panel"><label>{t('Notify me about')}<select aria-label={t('Notify me about')} value={data.data?.mode ?? ''} disabled={!data.data || data.isError || save.isPending} onChange={e => save.mutate(e.target.value)}><option value="" disabled>{t('Loading…')}</option><option value="all">{t('All new messages')}</option><option value="mentions">{t('Mentions and replies')}</option><option value="quiet">{t('Quiet')}</option></select></label><small>{t('In-app notifications only. Unread counts are unchanged. Changes affect new messages; edits do not notify again.')}</small>{(data.error || save.error) && <p role="alert">{t((data.error || save.error)!.message)}</p>}</div></details>;
 }
 
 export function MentionPicker({ scope, selected, change, disabled }: { scope: api.Scope; selected: api.Member[]; change: (members: api.Member[]) => void; disabled: boolean }) {

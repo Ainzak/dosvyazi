@@ -44,7 +44,9 @@ test('compact conversation keeps header tools and inline composer accessible wit
   const header = page.locator('.workspace-topbar');
   await expect(header.getByRole('button', { name: 'Search this channel', exact: true })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Mark as read', exact: true })).toBeVisible();
-  await expect(header.getByRole('link')).toHaveCount(0);
+  // The only header link is the channel's message threads icon (Discord-style header tools).
+  await expect(header.getByRole('link')).toHaveCount(1);
+  await expect(header.getByRole('link', { name: 'Message threads', exact: true })).toBeVisible();
   const field = await page.locator('.composer-input-row').boundingBox();
   for (const name of ['Insert emoji', 'Stickers', 'Attach / record', 'Send message']) {
     const button = page.getByRole('button', { name, exact: true }); const box = await button.boundingBox();
@@ -52,7 +54,10 @@ test('compact conversation keeps header tools and inline composer accessible wit
   }
   expect((await page.locator('.message-composer').boundingBox())!.height).toBeLessThan(90);
   const controls = await dock.locator('.voice-actions > .icon-button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().y)));
-  expect(new Set(controls).size).toBe(1); expect(controls).toHaveLength(6);
+  expect(new Set(controls).size).toBe(1);
+  // Desktop keeps mic and deafen in the user panel (Discord placement); phones keep them in the voice bar.
+  expect(controls).toHaveLength(info.project.name === 'mobile' ? 6 : 4);
+  if (info.project.name !== 'mobile') for (const name of ['Enable microphone', 'Deafen']) await expect(page.locator('.user-panel-audio').getByRole('button', { name, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Insert emoji', exact: true }).click();
   await page.getByRole('button', { name: 'Insert emoji 👍', exact: true }).click();
   await expect(input).toHaveValue('I’m ready when you are.👍');

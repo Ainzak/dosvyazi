@@ -44,7 +44,8 @@ test('Gatherings stays inside workspace navigation and a full emoji catalogue st
   const link = page.getByRole('link', { name: 'Gatherings', exact: true });
   const button = await link.boundingBox(); const navigation = await page.locator('.workspace-sidebar').boundingBox();
   expect(button!.x).toBeGreaterThanOrEqual(navigation!.x); expect(button!.x + button!.width).toBeLessThanOrEqual(navigation!.x + navigation!.width);
-  expect(button!.height).toBeGreaterThanOrEqual(44);
+  // Dense Discord-style rows on desktop still exceed the WCAG 2.2 AA 24px minimum; touch layouts keep 44px.
+  expect(button!.height).toBeGreaterThanOrEqual(await menu.isVisible() ? 44 : 32);
   if (await menu.isVisible()) await page.keyboard.press('Escape');
   await expect(page.locator('.emoji-management')).toHaveCount(0);
   await page.getByLabel('Message', { exact: true }).fill('Only used reactions belong here');

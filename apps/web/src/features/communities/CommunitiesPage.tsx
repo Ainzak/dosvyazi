@@ -104,7 +104,7 @@ function Channel({ community, channelId, user }: { community: CommunityDetails; 
   if (!channel.data) return <Recovery error={channel.error ?? new Error('Channel unavailable.')} retry={() => void channel.refetch()} />;
   if (channel.data.kind === 'Forum') return <Navigate replace to={forumHref(community.id, channelId)} />;
   const access = community.channels.find(c => c.id === channelId);
-  return <section className="channel-workspace chat-workspace"><h1 className="sr-only">#{channel.data.name}</h1>{channel.isError && <p role="alert">{t("Channel check interrupted. ")}{t(channel.error.message)}</p>}<MessageTimeline key={`${user.id}:${channelId}`} community={community.id} channel={channelId} user={user} canSend={access?.canSend ?? false} canManageMessages={access?.canManageMessages ?? false} sendDeniedBy={access?.sendDeniedBy ?? null} threads /></section>;
+  return <section className="channel-workspace chat-workspace"><h1 className="sr-only">#{channel.data.name}</h1>{channel.isError && <p role="alert">{t("Channel check interrupted. ")}{t(channel.error.message)}</p>}<MessageTimeline key={`${user.id}:${channelId}`} community={community.id} channel={channelId} user={user} channelName={channel.data.name} canSend={access?.canSend ?? false} canManageMessages={access?.canManageMessages ?? false} sendDeniedBy={access?.sendDeniedBy ?? null} threads /></section>;
 }
 
 function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId }: { id: string; channelId: string | undefined; user: UserProfile; voiceOnly?: boolean; voiceChannelId?: string | undefined }) {
@@ -154,8 +154,13 @@ function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId 
   if (voiceOnly) return <div className="voice-room-page">
     {community.isError && <p role="alert">{t('Community check interrupted. ')}{t(community.error.message)}</p>}
     <VoicePanel community={id} name={data.name} user={user.id} canView={!!selectedVoice} channel={voiceChannelId ?? id} channelName={selectedVoice?.name ?? 'Voice room'} focused />
-    <Link className="about-link" to={`/communities/${id}`}>{t('Community overview')}</Link>
+    <Link className="about-link" to={`/communities/${id}`}>{t('Community settings')}</Link>
   </div>;
+  const permissions = Number(data.permissions);
+  const managementLinks = <>
+    {(permissions & (64 | 512 | 1024)) !== 0 && <a href="#community-members">{t('Members')}</a>}
+    {(permissions & 64) !== 0 && <a href="#community-audit">{t('Moderation audit')}</a>}
+  </>;
   return <>
     {community.isError && <div className="message-error"><p role="alert">{t("Community check interrupted. ")}{t(community.error.message)}</p><button className="secondary-button" onClick={() => void community.refetch()}>{t("Retry community check")}</button></div>}
     {!channelId && <>
@@ -163,20 +168,21 @@ function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId 
     <div className="page-heading"><div><p className="eyebrow">{data.role === 'Owner' ? t("YOUR COMMUNITY") : t("COMMUNITY")}</p><h1>{data.name}</h1><p className="page-description">{data.memberCount} {data.memberCount === 1 ? t("member") : t("members")} · {t(data.role)}</p></div>
       {data.role !== 'Owner' && <button className="secondary-button" onClick={() => leave.mutate()} disabled={leave.isPending}>{t("Leave community")}</button>}</div>
     {leave.isError && <p role="alert" className="form-error">{t(leave.error.message)}</p>}
+    {(permissions & (64 | 512 | 1024)) !== 0 && <section className="management-overview">
+      <h2>{t('Manage community')}</h2>
+      {(permissions & 96) === 96
+        ? <AccessPanel community={id} user={user.id} links={managementLinks} />
+        : <nav className="management-jumps" aria-label={t('Community management sections')}>{managementLinks}</nav>}
+    </section>}
     <div className="community-overview-features"><VoicePanel community={id} name={data.name} user={user.id} canView={data.canViewVoice} />
     <EmojiManager community={id} user={user.id} canManage={(Number(data.permissions) & 64) !== 0} /></div></>}<div className="community-workspace">
       {channelId ? data.channels.some(c => c.id === channelId) ? <Channel key={channelId} community={data} channelId={channelId} user={user} /> : <section className="channel-workspace"><h2>{t("Channel unavailable.")}</h2><p>{t("Choose another accessible channel.")}</p></section> : <section className="channel-workspace"><Users size={40} aria-hidden="true" /><h2>{t("Welcome to your community.")}</h2><p>{t("Choose a text channel to see your shared space.")}</p></section>}
     </div>
     {!channelId && <>
-    {(Number(data.permissions) & (64 | 128 | 512 | 1024)) !== 0 && <section className="management-overview"><h2>{t('Manage community')}</h2><p className="field-hint">{t('Management access does not grant access to private conversations.')}</p><nav className="management-jumps" aria-label={t('Community management sections')}>
-      {(Number(data.permissions) & (64 | 512 | 1024)) !== 0 && <a href="#community-members">{t('Members')}</a>}
-      {(Number(data.permissions) & 96) === 96 && <a href="#community-access">{t('Roles, categories and channel rules')}</a>}
-      {(Number(data.permissions) & 64) !== 0 && <a href="#community-audit">{t('Moderation audit')}</a>}
-    </nav></section>}
+
     {(Number(data.permissions) & (64 | 128 | 512 | 1024)) !== 0 && <OwnerTools community={data} user={user} />}
     <RightsPanel community={data} user={user.id} />
     {data.role === 'Owner' && <ConfigurationExport community={id} />}
-    {(Number(data.permissions) & (32 | 64)) === (32 | 64) && <AccessPanel community={id} user={user.id} />}
     {(Number(data.permissions) & 64) !== 0 && <AuditPanel community={id} user={user.id} />}
     </>}
   </>;

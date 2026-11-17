@@ -1,4 +1,4 @@
-import { createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink } from './workspace-navigation';
+import { createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +49,7 @@ test('Speak revocation rotates live audio, rejoins listen-only, and Connect/View
   try {
     const member = await context.newPage(); await register(member, 'Voice policy peer'); await member.goto('/communities');
     await member.getByLabel('Invitation code', { exact: true }).fill(code); await member.getByRole('button', { name: 'Join community', exact: true }).click();
-    await workspaceLink(member, 'Voice room');
+    await viewVoiceChannel(member);
     await joinVoice(page);
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
     const oldResponse = member.waitForResponse(response => response.url().endsWith('/voice/join') && response.request().method() === 'POST');
@@ -324,6 +324,7 @@ test('moderator disconnect requires explicit rejoin, Russian persists and long n
     await expect(member.getByRole('button', { name: 'Войти в голосовой канал', exact: true })).toBeEnabled();
     await member.reload();
     await expect(member.locator('html')).toHaveAttribute('lang', 'ru');
+    await preferJoinMuted(member, true, true);
     await member.getByRole('button', { name: 'Войти в голосовой канал', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Управление голосом' })).toContainText('Подключено · Микрофон выключен');
     await member.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();

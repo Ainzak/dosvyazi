@@ -46,16 +46,16 @@ async function syntheticScreen(page: Page) {
   });
 }
 
-async function screenSignal(page: Page) {
-  return page.evaluate(async () => {
-    const element = [...document.querySelectorAll('audio')].find(audio => audio.srcObject instanceof MediaStream);
+async function screenSignal(page: Page, volume = 1) {
+  return page.evaluate(async volume => {
+    const element = [...document.querySelectorAll('audio')].find(audio => audio.volume === volume && audio.srcObject instanceof MediaStream);
     if (!element) return 0;
     const context = new AudioContext(), analyser = context.createAnalyser(); analyser.fftSize = 512;
     context.createMediaStreamSource(element.srcObject as MediaStream).connect(analyser); await context.resume();
     const buffer = new Float32Array(512); let peak = 0;
     for (let i = 0; i < 5; i++) { await new Promise(resolve => setTimeout(resolve, 50)); analyser.getFloatTimeDomainData(buffer); peak = Math.max(peak, Math.sqrt(buffer.reduce((sum, value) => sum + value * value, 0) / buffer.length)); }
     await context.close(); return peak;
-  });
+  }, volume);
 }
 
 test('screen video ending during a pending publication retires paired audio without ending voice', async ({ page }) => {
@@ -113,43 +113,66 @@ test('screen sound is deliberate, received without microphone and stops with its
     await page.getByRole('button', { name: 'Share screen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Share your screen', exact: true });
     await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+    const quality = dialog.getByRole('combobox', { name: 'Screen-sharing quality' });
+    await expect(quality).toHaveValue('standard');
+    await quality.selectOption('high');
     await dialog.getByRole('checkbox').check(); await dialog.getByRole('checkbox').press('Escape'); await expect(dialog).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { mediaFixture: { requests: boolean[] } }).mediaFixture.requests.length)).toBe(0);
     await page.getByRole('button', { name: 'Share screen', exact: true }).click(); await expect(dialog.getByRole('checkbox')).toBeChecked();
+    await expect(quality).toHaveValue('high');
     await dialog.getByRole('button', { name: 'Choose source', exact: true }).click();
     await expect(dock.getByText('Screen audio is shared', { exact: true })).toBeVisible();
-    await expect.poll(() => screenSignal(peer)).toBeGreaterThan(.001);
-    await expect(dock.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
+    await expect(peer.getByRole('button', { name: 'View shared video (1)', exact: true })).toBeVisible();
+    await expect(peer.locator('audio')).toHaveCount(0);
+    await expect(dock.page().getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
     expect(await page.evaluate(() => (window as unknown as { mediaFixture: { microphoneRequests: number } }).mediaFixture.microphoneRequests)).toBe(0);
     await peer.getByRole('button', { name: 'View shared video (1)', exact: true }).click();
+    await expect.poll(() => screenSignal(peer)).toBeGreaterThan(.001);
     await expect(peer.locator('.voice-video-tile').getByText('Screen audio is shared', { exact: true })).toBeVisible();
     await expectVideosDecoded(peer);
+    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await expect(peer.locator('audio')).toHaveCount(2);
     await audioSettings(peer);
     const volume = peer.getByRole('slider', { name: 'Output volume', exact: true });
     await volume.fill('50');
-    await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.map(e => (e as HTMLAudioElement).volume))).toEqual([.5]);
+    await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.map(e => (e as HTMLAudioElement).volume))).toEqual([.5, .5]);
     const personal = peer.getByRole('slider', { name: 'Screen sound sender playback volume', exact: true }); await personal.fill('40');
-    await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.map(e => (e as HTMLAudioElement).volume))).toEqual([.2]);
+    const playback = () => peer.locator('audio').evaluateAll(elements => elements.map(e => {
+      const audio = e as HTMLAudioElement; return { volume: audio.volume, muted: audio.muted };
+    }).sort((a, b) => a.volume - b.volume));
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }, { volume: .5, muted: false }]);
     const personalMute = peer.getByRole('checkbox', { name: 'Mute Screen sound sender for me', exact: true });
-    await personalMute.check(); await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).muted))).toBe(true);
+    await personalMute.check();
+    await expect.poll(playback).toEqual([{ volume: .2, muted: true }, { volume: .5, muted: false }]);
     await personalMute.uncheck(); await peer.getByRole('button', { name: 'Close settings', exact: true }).click();
+    const streamMute = peer.getByRole('button', { name: 'Mute screen audio', exact: true });
+    await streamMute.click();
+    await expect(streamMute).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }, { volume: .5, muted: true }]);
+    await expectVideosDecoded(peer);
+    await peer.getByRole('button', { name: 'Hide shared video', exact: true }).click();
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }]);
+    await peer.getByRole('button', { name: 'View shared video (1)', exact: true }).click();
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }, { volume: .5, muted: true }]);
+    await streamMute.click();
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }, { volume: .5, muted: false }]);
     await peer.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).muted))).toBe(true);
     await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.every(e => !(e as HTMLAudioElement).muted))).toBe(true);
     await page.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(dock.getByText('Screen audio is paused', { exact: true })).toBeVisible();
-    await expect.poll(() => screenSignal(peer)).toBeLessThan(.0001);
+    await expect.poll(() => screenSignal(peer, .5)).toBeLessThan(.0001);
     await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
-    await expect.poll(() => screenSignal(peer)).toBeGreaterThan(.001);
+    await expect.poll(() => screenSignal(peer, .5)).toBeGreaterThan(.001);
     // End only the video, as some browser source-stop paths do. Audio must stop too.
     await page.evaluate(() => { const video = (window as unknown as { mediaFixture: { tracks: MediaStreamTrack[] } }).mediaFixture.tracks.find(t => t.kind === 'video')!; video.stop(); video.dispatchEvent(new Event('ended')); });
     await expect(page.getByRole('button', { name: 'Share screen', exact: true })).toBeEnabled();
-    await expect.poll(() => screenSignal(peer)).toBeLessThan(.0001);
+    await expect.poll(() => screenSignal(peer, .5)).toBeLessThan(.0001);
     await expect.poll(() => page.evaluate(() => (window as unknown as { mediaFixture: { tracks: MediaStreamTrack[] } }).mediaFixture.tracks.every(t => t.readyState === 'ended'))).toBe(true);
-    await expect(peer.locator('audio')).toHaveCount(0);
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }]);
     await startScreenShare(page, false); await expect(dock.getByText('No screen audio is shared', { exact: true })).toBeVisible();
-    await expect(peer.locator('audio')).toHaveCount(0);
+    await expect.poll(playback).toEqual([{ volume: .2, muted: false }]);
     await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
     // A selected source may refuse audio even when the requested preference is on.
     await page.evaluate(() => { (window as unknown as { mediaFixture: { mode: string } }).mediaFixture.mode = 'no-audio'; });

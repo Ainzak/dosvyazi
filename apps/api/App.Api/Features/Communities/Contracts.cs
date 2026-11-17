@@ -8,7 +8,8 @@ public sealed record AcceptInviteRequest([Required, StringLength(64, MinimumLeng
 public sealed record BanMemberRequest(bool Banned);
 public sealed record ChannelSummary(string Id, string Name, string? CategoryName = null, bool CanSend = true, string? SendDeniedBy = null, bool CanManageMessages = false, string Kind = "Text");
 public sealed record CommunitySummary(string Id, string Name, string Role);
-public sealed record VoiceChannelSummary(string Id, string Name, string? CategoryName, bool CanConnect, int Participants);
+public sealed record VoiceChannelMember(string UserId, string DisplayName);
+public sealed record VoiceChannelSummary(string Id, string Name, string? CategoryName, bool CanConnect, int Participants, VoiceChannelMember[]? Members = null);
 public sealed record CommunityDetails(string Id, string Name, string OwnerId, string Role, int MemberCount, ChannelSummary[] Channels, int Permissions = 0, int Rank = 0, bool CanViewVoice = true,
     VoiceChannelSummary[]? VoiceChannels = null);
 public sealed record MemberSummary(string UserId, string DisplayName, string Status, bool IsOwner, int Rank = 0);

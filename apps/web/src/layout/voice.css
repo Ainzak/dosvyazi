@@ -1,8 +1,19 @@
 .voice-room-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
 .voice-settings[popover] { margin: 0; top: auto; right: auto; color: var(--dv-text); }
 .screen-share-dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
-.screen-share-dialog .voice-screen-audio { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.screen-share-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.screen-share-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; background: var(--dv-accent-surface); color: var(--dv-accent); border-radius: 10px; }
+.screen-share-heading h2, .screen-share-heading p { margin: 0; }
+.screen-share-heading p { margin-top: 4px; }
+.screen-share-sound { padding: 4px 12px; margin-bottom: 16px; border: 1px solid var(--dv-line); border-radius: 10px; }
+.screen-share-dialog .voice-screen-audio { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.screen-share-dialog .voice-screen-audio span { flex: 1; }
 .screen-share-dialog .voice-screen-audio input { flex-shrink: 0; }
+.screen-share-sound > label:not(.voice-screen-audio) { display: block; margin-top: 8px; }
+.screen-share-sound .field-hint { margin: 0 0 8px; }
+.screen-share-dialog .settings-actions { margin-top: 0; }
+.screen-share-dialog .settings-actions > button, .voice-viewer-heading > button { width: auto; margin: 0; }
+.voice-video-actions .screen-audio-toggle[aria-pressed="true"] { color: var(--dv-danger); border-color: var(--dv-danger); }
 .voice-screen-audio-state { padding: 0 12px 12px; margin: 0; color: var(--dv-muted); font-size: 13px; }
 .voice-screen-audio-state.is-active { color: var(--dv-accent); }
 .voice-shortcut-field { margin: 12px 0; min-width: 0; }

@@ -20,7 +20,7 @@ export function VoiceUsabilitySettings({ state, client }: { state: VoiceSnapshot
     </fieldset>
     <VoiceShortcutSettings state={state} client={client} />
     <fieldset className="voice-quality-settings"><legend>{t('Participant playback')}</legend>
-      <p className="field-hint">{t('For you only, in this connection. Each level combines with output volume and applies to voice and shared audio. Mute for me does not disconnect anyone.')}</p>
+      <p className="field-hint">{t('Adjust each participant’s voice for this call. Control screen audio on the shared video.')}</p>
       {members.length === 0 && <p>{t('No other participants yet.')}</p>}
       {members.map(member => {
         const level = state.participantAudio[member.identity] ?? { volume: 100, muted: false };

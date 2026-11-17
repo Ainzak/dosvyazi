@@ -1,0 +1,112 @@
+/* Discord-style placement and density for navigation. Colours stay on the existing tokens until the theme stage. */
+@media (min-width: 761px) { .workspace-shell { grid-template-columns: 72px 240px minmax(0, 1fr); } }
+.community-rail { gap: 8px; padding: 12px 0; }
+.community-rail a { width: 48px; min-height: 48px; }
+.rail-divider { width: 32px; height: 2px; border-radius: 1px; }
+
+/* Community name menu */
+.community-menu { position: relative; flex-shrink: 0; border-bottom: 1px solid var(--dv-line); }
+.community-menu-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px; background: transparent; border: 0; color: var(--dv-text); text-align: left; }
+.community-menu-trigger strong { min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.community-menu-trigger:hover, .community-menu-trigger[aria-expanded=true] { background: var(--dv-raised); }
+.community-menu-panel { position: absolute; z-index: 45; left: 8px; right: 8px; top: calc(100% + 4px); display: grid; gap: 2px; padding: 6px; background: var(--dv-ink); border: 1px solid var(--dv-line); border-radius: 8px; box-shadow: 0 8px 24px #0008; }
+.community-menu-panel > a, .community-menu-panel > button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--dv-muted); font-size: 14px; font-weight: 500; text-align: left; }
+.community-menu-panel > a:hover, .community-menu-panel > button:hover, .community-menu-panel > a:focus-visible, .community-menu-panel > button:focus-visible { background: var(--dv-accent-surface); color: var(--dv-text); outline-offset: -2px; }
+.community-menu-panel .accent { color: var(--dv-accent); }
+.community-menu-panel .danger { color: var(--dv-danger); }
+.community-menu-panel .danger:hover { background: var(--dv-danger-surface); color: var(--dv-danger); }
+.community-menu-panel hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--dv-line); }
+.workspace-title { min-height: 48px; padding: 0 16px; }
+
+/* Channel list */
+.workspace-navigation-content { padding: 8px; }
+.workspace-links { gap: 2px; }
+.workspace-links a { min-height: 34px; padding: 6px 8px; gap: 8px; border-radius: 4px; font-size: 15px; font-weight: 500; }
+.workspace-links a.active { background: var(--dv-raised); color: var(--dv-text); }
+.workspace-links a:hover { background: color-mix(in srgb, var(--dv-raised) 60%, transparent); }
+.workspace-links a > small { margin-left: auto; }
+.workspace-links .gatherings-link { justify-content: flex-start; min-height: 34px; padding: 6px 8px; border: 0; font-size: 15px; font-weight: 500; color: var(--dv-muted); }
+.workspace-links .community-actions { margin-bottom: 4px; }
+.channel-group { display: grid; gap: 2px; margin-top: 12px; }
+.channel-heading { min-height: 24px; padding-right: 4px; }
+.channel-heading h2 { margin: 0; flex: 1; min-width: 0; }
+.channel-category { display: flex; align-items: center; gap: 2px; width: 100%; min-height: 24px; padding: 0 2px; border: 0; background: transparent; color: var(--dv-muted); font-size: 12px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; text-align: left; }
+.channel-category:hover { color: var(--dv-text); }
+.channel-heading .channel-add-button { width: 22px; height: 22px; min-height: 22px; flex-basis: 22px; padding: 2px; border: 0; color: var(--dv-muted); }
+.channel-empty { margin: 2px 8px; }
+.voice-channel-entry a.is-connected { color: var(--dv-text); }
+.voice-channel-entry a.is-connected svg { color: var(--dv-accent); }
+.voice-channel-members { list-style: none; margin: 0 0 4px; padding: 0 0 0 30px; display: grid; gap: 1px; }
+.voice-channel-members li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 6px; border-radius: 4px; color: var(--dv-muted); font-size: 14px; }
+.voice-channel-members li:hover { background: color-mix(in srgb, var(--dv-raised) 60%, transparent); color: var(--dv-text); }
+.voice-channel-members .workspace-avatar { width: 24px; height: 24px; font-size: 10px; box-shadow: 0 0 0 2px transparent; transition: box-shadow .1s; }
+.voice-channel-members li.is-speaking .workspace-avatar { box-shadow: 0 0 0 2px var(--dv-accent); }
+.voice-channel-members li.is-speaking { color: var(--dv-text); }
+.voice-member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-channel-members svg { flex-shrink: 0; color: var(--dv-danger); }
+.workspace-utilities { margin-top: 16px; }
+
+/* User panel */
+.workspace-account { min-height: 52px; padding: 6px 8px; gap: 4px; }
+.workspace-account > a { gap: 8px; padding: 2px 4px; border-radius: 4px; min-height: 40px; font-size: 14px; }
+.workspace-account > a:hover { background: var(--dv-raised); }
+.workspace-account > a strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-account small { margin-top: 0; font-size: 12px; }
+.workspace-account .workspace-avatar { width: 32px; height: 32px; }
+.user-panel-audio { display: flex; gap: 0; flex-shrink: 0; }
+.user-panel-audio .icon-button, .workspace-account-options > .icon-button { width: 32px; height: 32px; min-height: 32px; flex: 0 0 32px; padding: 7px; border: 0; background: transparent; }
+.user-panel-audio .icon-button:hover, .workspace-account-options > .icon-button:hover { background: var(--dv-raised); color: var(--dv-text); }
+.user-panel-audio .icon-button.is-muted { color: var(--dv-danger); }
+.account-options-link { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 4px; color: var(--dv-muted); font-size: 14px; }
+.account-options-link:hover { color: var(--dv-text); }
+
+/* Header and member list */
+.workspace-topbar { min-height: 48px; padding: 6px 16px; }
+.workspace-breadcrumb strong { font-size: 16px; }
+.workspace-breadcrumb small { display: none; }
+.member-list-toggle { width: 36px; height: 36px; min-height: 36px; flex: 0 0 36px; padding: 8px; background: transparent; }
+.main-body { display: flex; flex: 1; min-height: 0; }
+.main-body > main { flex: 1; min-width: 0; }
+.member-list { width: 240px; flex-shrink: 0; overflow-y: auto; padding: 8px 8px 16px; background: var(--dv-sidebar); border-left: 1px solid var(--dv-line); }
+.member-list h2 { margin: 16px 8px 4px; color: var(--dv-muted); font-size: 12px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+.member-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.member-list a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 8px; border-radius: 4px; color: var(--dv-muted); font-size: 15px; font-weight: 500; }
+.member-list a:hover { background: var(--dv-raised); color: var(--dv-text); }
+.member-list .workspace-avatar { width: 32px; height: 32px; }
+.member-list .member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-list svg { flex-shrink: 0; color: var(--dv-accent); }
+.member-list .field-hint { margin: 8px; }
+.link-button { padding: 0; border: 0; background: none; color: var(--dv-accent); text-decoration: underline; }
+.channel-kind { display: flex; gap: 16px; margin: 0 0 12px; padding: 0; border: 0; }
+.channel-kind legend { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.channel-kind label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+
+/* The member list overlays the chat when there is no room for a third column. */
+@media (max-width: 1199px) {
+  .main-body { position: relative; }
+  .member-list { position: absolute; z-index: 25; right: 0; top: 0; bottom: 0; box-shadow: -8px 0 24px #0006; }
+}
+@media (max-width: 760px) {
+  .workspace-drawer[open] { grid-template-columns: 72px minmax(0, 1fr); }
+  .workspace-drawer .workspace-account { min-height: 56px; }
+  .member-list { width: min(280px, 85vw); }
+  .member-list-toggle { width: 40px; height: 40px; min-height: 40px; flex-basis: 40px; }
+  .voice-channel-members li { min-height: 36px; }
+  .workspace-links a, .workspace-links .gatherings-link { min-height: 44px; }
+  .channel-category { min-height: 36px; }
+  .community-menu-panel > a, .community-menu-panel > button { min-height: 44px; }
+}
+
+/* Voice-connected panel: disconnect sits at the end, like Discord. */
+@media (min-width: 761px) { .workspace-voice .voice-actions > .voice-leave { order: 10; margin-left: auto; } }
+.workspace-voice .voice-dock-heading a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Focused shared video replaces the conversation area, including the member list column. */
+.main-shell:has(> .voice-video-viewer.is-focused-view) > .main-body { display: none; }
+
+/* Touch screens keep 44px targets even in the dense desktop layout. */
+@media (pointer: coarse) {
+  .workspace-links a, .workspace-links .gatherings-link, .member-list a { min-height: 44px; }
+  .channel-category, .voice-channel-members li { min-height: 36px; }
+  .user-panel-audio .icon-button, .workspace-account-options > .icon-button { width: 40px; height: 40px; min-height: 40px; flex-basis: 40px; }
+}

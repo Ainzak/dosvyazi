@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { VoiceState } from '../../apps/web/src/api/voice';
 import { orderedVoiceMembers } from '../../apps/web/src/features/voice/participantOrder';
-import { createInvitation, audioSettings, changeLanguage, joinVoice, workspaceLink } from './workspace-navigation';
+import { createInvitation, audioSettings, changeLanguage, joinVoice, viewVoiceChannel } from './workspace-navigation';
 test.use({ serviceWorkers: 'block' });
 
 async function register(page: Page, name: string) {
@@ -46,7 +46,7 @@ test('remote mute state follows the microphone and order survives shuffled polls
     await peer.getByLabel('Invitation code', { exact: true }).fill(invitation);
     await peer.getByRole('button', { name: 'Join community', exact: true }).click();
     await joinVoice(peer); await expect(peer.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 20_000 });
-    await workspaceLink(page, 'Voice room');
+    await viewVoiceChannel(page);
     const people = page.getByRole('list', { name: /^(Participants in voice|Участники голосового канала)$/ });
     const alex = people.getByRole('listitem').filter({ hasText: 'Alex member' });
     await expect(alex).toContainText('Microphone status unavailable');

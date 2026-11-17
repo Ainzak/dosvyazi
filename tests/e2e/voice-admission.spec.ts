@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { SignalResponse } from '@livekit/protocol';
 import type { components } from '../../apps/web/src/api/schema';
-import { changeLanguage, startScreenShare, workspaceLink } from './workspace-navigation';
+import { changeLanguage, startScreenShare, workspaceLink, clickJoinVoice, viewVoiceChannel } from './workspace-navigation';
 
 const origin = process.env.DOSVYAZI_BROWSER_ORIGIN ?? 'http://127.0.0.1:5174';
 test.use({ serviceWorkers: 'block' });
@@ -54,13 +54,13 @@ test('protected moderator disconnect rejects original and SFU-refreshed tokens w
     for (const member of [peer, target]) { expect((await command(member, '/api/v1/communities/join', { code: invitation.code })).status()).toBe(200); await member.goto(`/communities/${community.id}/voice`); }
     await page.goto(`/communities/${community.id}/voice`);
     for (const member of [page, peer]) {
-      await member.getByRole('button', { name: 'Join voice', exact: true }).click(); await connected(member);
+      await clickJoinVoice(member); await connected(member);
       await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
       await member.getByRole('button', { name: 'Enable camera', exact: true }).click(); await startScreenShare(member, false);
       await expect.poll(() => live(member)).toHaveLength(3);
     }
     const response = target.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/voice/join') && r.status() === 200);
-    await target.getByRole('button', { name: 'Join voice', exact: true }).click(); const grant = await (await response).json() as Grant; await connected(target);
+    await clickJoinVoice(target); const grant = await (await response).json() as Grant; await connected(target);
     await expect.poll(() => refreshed.length, { timeout: 12_000 }).toBeGreaterThan(0);
     expect((await target.request.get('/livekit/rtc/validate?' + new URLSearchParams({ access_token: refreshed }), { headers: { Origin: origin } })).status()).toBe(200);
     const initial = [await live(page), await live(peer)], counts = [ownerJoins, peerJoins, ownerSignals, peerSignals];
@@ -97,7 +97,7 @@ test('protected moderator disconnect rejects original and SFU-refreshed tokens w
 test('create a named voice channel, edit its rules, move explicitly and retain Russian mobile navigation', async ({ page, context, browser }, info) => {
   await context.grantPermissions(['microphone', 'camera']); await fixture(page); await register(page, 'Channels owner');
   const created = await command(page, '/api/v1/communities', { clientRequestId: crypto.randomUUID(), name: 'Named voice crew' }); const community = await created.json() as Details;
-  await page.goto(`/communities/${community.id}`); await page.getByRole('button', { name: 'Manage access', exact: true }).click();
+  await page.goto(`/communities/${community.id}`); await page.getByRole('button', { name: 'Manage roles and access', exact: true }).click();
   await page.getByLabel('New voice channel', { exact: true }).fill('Games'); await page.getByRole('button', { name: 'Add voice channel', exact: true }).click();
   await page.getByLabel('Resource type', { exact: true }).selectOption('voiceRules'); await page.getByLabel('Resource', { exact: true }).selectOption({ label: 'Games' });
   await page.getByLabel('UseCamera rule', { exact: true }).selectOption('Deny'); await page.getByRole('button', { name: 'Save access', exact: true }).click();
@@ -112,14 +112,15 @@ test('create a named voice channel, edit its rules, move explicitly and retain R
   try {
     const member = await memberContext.newPage(); await register(member, 'Private channel member');
     expect((await command(member, '/api/v1/communities/join', { code: invitation.code })).status()).toBe(200);
-    await member.goto(`/communities/${community.id}/voice/${games.id}`); await member.getByRole('button', { name: 'Join voice', exact: true }).click(); await connected(member);
+    await member.goto(`/communities/${community.id}/voice/${games.id}`); await clickJoinVoice(member); await connected(member);
     await expect(member.getByRole('button', { name: 'Enable camera', exact: true })).toBeDisabled();
     expect((await member.request.get(root + '/voice')).status()).toBe(404);
 
-  await workspaceLink(page, 'Voice room'); await page.getByRole('button', { name: 'Join voice', exact: true }).click(); await connected(page);
+  await viewVoiceChannel(page); await clickJoinVoice(page); await connected(page);
   await page.getByRole('button', { name: 'Enable camera', exact: true }).click(); await expect.poll(() => live(page)).toHaveLength(1);
-  await workspaceLink(page, 'Games'); await expect(page.getByRole('heading', { name: 'Games', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Move to this voice channel', exact: true }).click(); await connected(page);
+  // One click on another voice channel moves there (Discord behaviour).
+  await workspaceLink(page, 'Games'); await expect(page.getByRole('heading', { name: 'Games', exact: true })).toBeVisible(); await connected(page);
+  await expect(page.getByRole('region', { name: 'Voice controls', exact: true }).getByRole('link')).toContainText('Games');
   await expect(page.getByRole('button', { name: 'Enable camera', exact: true })).toBeEnabled(); // Owner retains override.
   await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled(); expect(await live(page)).toEqual([]);
   const state = await (await page.request.get(`/api/v1/communities/${community.id}/voice/channels/${games.id}`)).json() as components['schemas']['VoiceStateDto']; expect(state.myLeaseId).not.toBeNull();
@@ -153,7 +154,7 @@ test('a live SFU-refreshed grant resumes signaling without creating a new applic
   await register(page, 'Signal resume owner');
   const community = await (await command(page, '/api/v1/communities', { clientRequestId: crypto.randomUUID(), name: 'Signal resume' })).json() as Details;
   const root = `/api/v1/communities/${community.id}/voice`;
-  await page.goto(`/communities/${community.id}/voice`); await page.getByRole('button', { name: 'Join voice', exact: true }).click(); await connected(page);
+  await page.goto(`/communities/${community.id}/voice`); await clickJoinVoice(page); await connected(page);
   await expect.poll(() => refreshed.length).toBeGreaterThan(0);
   expect((await page.request.get('/livekit/rtc/validate?' + new URLSearchParams({ access_token: refreshed }), { headers: { Origin: origin } })).status()).toBe(200);
   const before = await (await page.request.get(root)).json() as components['schemas']['VoiceStateDto'];

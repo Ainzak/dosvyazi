@@ -44,7 +44,7 @@ async function setup(page: Page, supported = true) {
 async function join(page: Page) {
   await joinVoice(page);
   // Initial ICE admission is a separate bounded phase, before processing assertions.
-  await expect(page.getByRole('region', { name: 'Voice controls', exact: true }).getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 15_000 });
   await expect(page.getByRole('region', { name: 'Voice controls', exact: true })).toContainText('Connected');
   await audioSettings(page);
 }

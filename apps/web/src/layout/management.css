@@ -68,8 +68,9 @@
 .community-overview-features .voice-panel { margin: 0; padding: 20px; }
 .management-overview { margin: 28px 0 20px; }
 .management-overview h2 { margin-bottom: 8px; font-size: 24px; }
-.management-jumps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
-.management-jumps a { color: var(--dv-text); background: var(--dv-sidebar); border: 1px solid var(--dv-line); padding: 20px; min-height: 64px; font-size: 14px; }
+.management-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.management-jumps a, .management-jumps .secondary-button { display: inline-flex; align-items: center; justify-content: center; width: auto; max-width: 100%; padding: 8px 12px; min-height: 40px; border-radius: 8px; font-size: 14px; }
+.management-jumps a { color: var(--dv-text); background: var(--dv-sidebar); border: 1px solid var(--dv-line); }
 .management-jumps a:hover { background: var(--dv-raised); color: var(--dv-accent); }
 .owner-tools { align-items: start; }
 .owner-tools > .about-panel, .access-panel, .audit-panel { padding: 24px; }
@@ -79,6 +80,7 @@
 .owner-tools .primary-button { width: auto; }
 .access-panel, .audit-panel { margin-top: 24px; }
 .access-panel .access-editor { gap: 20px; }
+.access-role-create { max-width: 400px; }
 .access-editor legend, .access-editor label { font-size: 13px; }
 .access-editor legend { padding: 0 6px; font-weight: 600; }
 .access-editor fieldset { background: var(--dv-ink); }
@@ -111,11 +113,10 @@
   .settings-page-heading h1 { font-size: 25px; }
   .settings-page-heading .account-avatar { width: 44px; height: 44px; border-radius: 12px; }
   .settings-surface, .owner-tools > .about-panel, .access-panel, .audit-panel { padding: 16px; }
-  .sticker-library-tools, .public-profile form, .public-profile dl, .management-jumps { grid-template-columns: minmax(0, 1fr); }
+  .sticker-library-tools, .public-profile form, .public-profile dl { grid-template-columns: minmax(0, 1fr); }
   .public-profile form > div, .public-profile dl > div { padding: 16px; }
   .access-editor .access-role-permissions, .access-editor .access-resource-rules { grid-template-columns: minmax(0, 1fr); }
   .access-editor fieldset { padding: 12px; }
-  .management-jumps a { padding: 16px; }
   .management-dialog .settings-actions > button { flex: 1 1 120px; }
 }
 .administration-panel { margin-block: 1rem; }

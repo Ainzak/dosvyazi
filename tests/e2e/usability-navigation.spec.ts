@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { changeLanguage, closeWorkspaceNavigation, openWorkspaceNavigation } from './workspace-navigation';
+import { changeLanguage, closeWorkspaceNavigation, openWorkspaceNavigation, communityMenu } from './workspace-navigation';
 
-test('context navigation, time-only invitation dialog and discoverable voice creation', async ({ page, browser }, info) => {
+test('context navigation, time-only invitations and channel creation', async ({ page, browser }, info) => {
   await page.goto('/register');
   await page.getByLabel('Display name', { exact: true }).fill('Navigation owner');
   await page.getByLabel('Email address', { exact: true }).fill(`nav-${crypto.randomUUID()}@example.test`);
@@ -22,6 +22,7 @@ test('context navigation, time-only invitation dialog and discoverable voice cre
   await openWorkspaceNavigation(page);
   await expect(page.getByRole('link', { name: 'Messages', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'My bookmarks', exact: true })).toHaveCount(0);
+  await communityMenu(page);
   await page.getByRole('button', { name: 'Invite people', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite people', exact: true });
   await expect(dialog.getByLabel('Maximum uses')).toHaveCount(0);
@@ -31,6 +32,18 @@ test('context navigation, time-only invitation dialog and discoverable voice cre
   const url = await dialog.getByLabel('Invitation link').inputValue();
   await dialog.screenshot({ path: info.outputPath('invite-dialog.png') });
   await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible();
+  const addText = page.getByRole('button', { name: 'Create text channel', exact: true });
+  const addVoice = page.getByRole('button', { name: 'Create voice channel', exact: true });
+  const textWidth = (await addText.boundingBox())?.width;
+  expect(textWidth).toBe((await addVoice.boundingBox())?.width);
+  expect(textWidth).toBeLessThan(44);
+  await addText.click();
+  const textCreation = page.getByRole('dialog', { name: 'Create text channel', exact: true });
+  await textCreation.getByLabel('Channel name', { exact: true }).fill('watch-party-chat');
+  await textCreation.getByRole('button', { name: 'Create text channel', exact: true }).click();
+  await expect(page).toHaveURL(/\/channels\/[a-f0-9-]+$/);
+  await expect(page.getByRole('heading', { name: '#watch-party-chat', exact: true })).toBeAttached();
+  await openWorkspaceNavigation(page);
   await page.getByRole('button', { name: 'Create voice channel', exact: true }).click();
   const creation = page.getByRole('dialog', { name: 'Create voice channel', exact: true });
   await creation.getByLabel('Channel name', { exact: true }).fill('Movie room');
@@ -60,9 +73,12 @@ test('context navigation, time-only invitation dialog and discoverable voice cre
     expect(await (await guest.request.get('/api/v1/communities')).json()).toEqual([]);
     await guest.getByRole('button', { name: 'Join community', exact: true }).click();
     await expect(guest.getByRole('heading', { name: 'Context navigation', exact: true })).toBeVisible();
-    await openWorkspaceNavigation(guest);
+    await communityMenu(guest);
+    await expect(guest.getByRole('link', { name: 'Community settings', exact: true })).toBeVisible();
     await expect(guest.getByRole('button', { name: 'Invite people', exact: true })).toHaveCount(0);
+    await expect(guest.getByRole('button', { name: 'Create channel', exact: true })).toHaveCount(0);
     await expect(guest.getByRole('button', { name: 'Create voice channel', exact: true })).toHaveCount(0);
+    await expect(guest.getByRole('button', { name: 'Create text channel', exact: true })).toHaveCount(0);
   } finally { await context.close(); }
   await page.goto(url.replace(/\/invite\/.*/, '')); await changeLanguage(page, 'ru');
   // Open the existing community via its rail; Russian wording and local previews
@@ -72,6 +88,7 @@ test('context navigation, time-only invitation dialog and discoverable voice cre
   await expect(page.getByRole('link', { name: 'Сообщения', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Создать голосовой канал', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('community-navigation-ru.png') });
+  await communityMenu(page);
   await page.getByRole('button', { name: 'Пригласить участников', exact: true }).click();
   await page.getByRole('dialog', { name: 'Пригласить участников', exact: true }).getByRole('button', { name: 'Создать приглашение', exact: true }).click();
   await expect(page.getByLabel('Ссылка-приглашение', { exact: true })).toHaveValue(/\/invite\/[a-f0-9]{64}$/);

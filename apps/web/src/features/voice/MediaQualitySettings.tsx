@@ -2,6 +2,16 @@ import type { VoiceClient, VoiceSnapshot } from './VoiceClient';
 import type { QualitySource, ScreenContent, ScreenQuality } from './mediaQuality';
 import { useI18n } from '../../i18n/LocaleContext';
 
+export function ScreenQualitySelect({ quality, disabled, change }: { quality: ScreenQuality; disabled: boolean; change: (quality: ScreenQuality) => void }) {
+  const { t } = useI18n();
+  return <label>{t('Screen-sharing quality')}<select aria-label={t('Screen-sharing quality')} value={quality} disabled={disabled} onChange={event => change(event.target.value as ScreenQuality)}>
+    <option value="economy">{t('Economy · up to 480p, 10 fps')}</option>
+    <option value="standard">{t('Standard · up to 720p, 15 fps')}</option>
+    <option value="high">{t('High · up to 1080p, 30 fps')}</option>
+    <option value="ultra">{t('Ultra · up to 1440p, 60 fps')}</option>
+  </select></label>;
+}
+
 export function MediaQualitySettings({ state, change, client }: { state: VoiceSnapshot; change: (source: QualitySource, value: ScreenQuality) => void; client: VoiceClient }) {
   const { t } = useI18n();
   const busy = state.status !== 'Connected' || !!state.changingQuality || state.changingMedia || state.changingAudio || state.changingNoiseSuppression || state.changingScreenContent;
@@ -11,12 +21,7 @@ export function MediaQualitySettings({ state, change, client }: { state: VoiceSn
     <p className="field-hint">{t('Uses a lower speech bitrate. Camera, screen and noise suppression stay independent.')}</p>
     <label><input type="checkbox" checked={state.quality.camera === 'economy'} disabled={busy || !state.canUseCamera} onChange={event => change('camera', event.target.checked ? 'economy' : 'standard')} />{t('Reduce camera quality')}</label>
     <p className="field-hint">{t('Smaller, less frequent camera frames use less data.')}</p>
-    <label>{t('Screen-sharing quality')}<select aria-label={t('Screen-sharing quality')} value={state.quality.screen} disabled={busy || !state.canShareScreen} onChange={event => change('screen', event.target.value as ScreenQuality)}>
-      <option value="economy">{t('Economy · up to 480p, 10 fps')}</option>
-      <option value="standard">{t('Standard · up to 720p, 15 fps')}</option>
-      <option value="high">{t('High · up to 1080p, 30 fps')}</option>
-      <option value="ultra">{t('Ultra · up to 1440p, 60 fps')}</option>
-    </select></label>
+    <ScreenQualitySelect quality={state.quality.screen} disabled={busy || !state.canShareScreen} change={quality => change('screen', quality)} />
     <p className="field-hint">{t('High improves screen detail and motion but needs more bandwidth and processing. Actual quality depends on your source, browser and connection.')}</p>
     <p className="field-hint">{t('1440p / 60 fps uses a video bitrate ceiling of 12 Mbps. A lower-resolution or slower source will not gain detail or frames.')}</p>
     <label>{t('Screen content priority')}<select aria-label={t('Screen content priority')} value={state.screenContent} disabled={busy || !state.canShareScreen} onChange={event => void client.screenContent(event.target.value as ScreenContent)}>

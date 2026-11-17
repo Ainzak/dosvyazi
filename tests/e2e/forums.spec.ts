@@ -20,7 +20,7 @@ async function create(page: Page, title: string) {
   await page.getByRole('button', { name: 'New forum topic', exact: true }).click(); await page.getByLabel('Topic title', { exact: true }).fill(title); await page.getByLabel('First post', { exact: true }).fill('The first forum post'); await page.getByRole('button', { name: 'Create forum topic', exact: true }).click();
 }
 test('forum creation, topics and message threads have distinct navigation and keep voice connected', async ({ page }, info) => {
-  const s = await setup(page, false); await page.goto(`/communities/${s.c.id}`); await page.getByRole('button', { name: 'Manage access', exact: true }).click(); await page.getByLabel('New forum', { exact: true }).fill('planning'); await page.getByRole('button', { name: 'Add forum', exact: true }).click();
+  const s = await setup(page, false); await page.goto(`/communities/${s.c.id}`); await page.getByRole('button', { name: 'Manage roles and access', exact: true }).click(); await page.getByLabel('New forum', { exact: true }).fill('planning'); await page.getByRole('button', { name: 'Add forum', exact: true }).click();
   const saved = page.waitForResponse(r => r.url().endsWith('/access') && r.request().method() === 'PUT'); await page.getByRole('button', { name: 'Save access', exact: true }).click(); expect((await saved).status()).toBe(200);
   await joinVoice(page); await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected'); await workspaceLink(page, 'planning');
   await expect(page.getByRole('heading', { name: 'Forum topics', exact: true })).toBeVisible(); await expect(page.getByText('No forum topics match this view.', { exact: true })).toBeVisible();

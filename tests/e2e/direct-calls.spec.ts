@@ -16,6 +16,8 @@ async function register(page: Page, name: string) {
 }
 async function sources(page: Page) {
   await page.addInitScript(() => {
+    // Calls start with the user panel's remembered mic state; these cases assume a muted start.
+    if (localStorage.getItem('dosvyazi-join-muted') === null) localStorage.setItem('dosvyazi-join-muted', 'true');
     const tracks: MediaStreamTrack[] = []; (window as unknown as { callTracks: MediaStreamTrack[] }).callTracks = tracks;
     const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async options => { const stream = await capture(options); tracks.push(...stream.getTracks()); return stream; };

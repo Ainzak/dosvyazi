@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { changeLanguage, audioSettings, workspaceLink } from './workspace-navigation';
+import { changeLanguage, audioSettings, workspaceLink, clickJoinVoice, viewVoiceChannel } from './workspace-navigation';
 import { expectReadableText } from './readability';
 
 test('dedicated voice room preserves one muted session across navigation and exposes deliberate local video controls', async ({ page, context }, info) => {
@@ -16,12 +16,12 @@ test('dedicated voice room preserves one muted session across navigation and exp
   await expect(page.getByRole('heading', { name: 'Night Crew', exact: true })).toBeVisible();
   let joins = 0;
   page.on('response', response => { if (response.status() === 200 && response.request().method() === 'POST' && response.url().endsWith('/voice/join')) joins++; });
-  await workspaceLink(page, 'Voice room');
+  await viewVoiceChannel(page);
   await expect(page).toHaveURL(/\/communities\/[^/]+\/voice$/);
   const room = page.getByRole('region', { name: 'Voice room', exact: true });
   await expect(room.getByText('No one is in voice yet.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Manage access', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Join voice', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Manage roles and access', exact: true })).toHaveCount(0);
+  await clickJoinVoice(page);
   const dock = page.getByRole('region', { name: 'Voice controls', exact: true });
   await expect(dock).toContainText('Connected · Muted', { timeout: 20_000 });
   const self = room.locator('.voice-participants li').filter({ hasText: 'Voice layout owner' });
@@ -43,7 +43,7 @@ test('dedicated voice room preserves one muted session across navigation and exp
   await dock.locator('.voice-dock-heading').getByRole('link').click();
   await expect(settings).not.toBeVisible();
   await settingsToggle.click();
-  const microphone = dock.getByRole('button', { name: 'Enable microphone', exact: true });
+  const microphone = dock.page().getByRole('button', { name: 'Enable microphone', exact: true });
   await microphone.focus(); await microphone.press('Escape');
   await expect(settings).not.toBeVisible(); await expect(settingsToggle).toBeFocused();
   await expect(dock).toContainText('Connected · Muted');
@@ -75,7 +75,7 @@ test('dedicated voice room preserves one muted session across navigation and exp
   await page.getByRole('button', { name: 'Stop your camera', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Shared video', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Enable camera', exact: true })).toBeEnabled();
-  await workspaceLink(page, 'Voice room');
+  await viewVoiceChannel(page);
   await page.getByRole('button', { name: 'Deafen', exact: true }).click();
   await expect(room).toContainText('Deafened');
   await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
@@ -106,7 +106,7 @@ test('leaving from your participant row closes your session without moderator at
   await page.getByLabel('Community name', { exact: true }).fill('Self leave room');
   await page.getByRole('button', { name: 'Create community', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Self leave room', exact: true })).toBeVisible();
-  await workspaceLink(page, 'Voice room');
+  await viewVoiceChannel(page);
   let moderated = 0;
   let leaves = 0;
   page.on('request', request => {
@@ -114,7 +114,7 @@ test('leaving from your participant row closes your session without moderator at
     if (request.url().endsWith('/voice/disconnect')) moderated++;
     if (request.url().endsWith('/voice/leave')) leaves++;
   });
-  await page.getByRole('button', { name: 'Join voice', exact: true }).click();
+  await clickJoinVoice(page);
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
   await changeLanguage(page, 'ru');
   const row = page.locator('.voice-participants li').filter({ hasText: 'Self leave owner' });

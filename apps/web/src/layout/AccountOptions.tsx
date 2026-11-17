@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { Info, Settings } from 'lucide-react';
+import { Link } from 'react-router';
 import { LanguageSwitcher } from '../i18n/LanguageProvider';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { useI18n } from '../i18n/LocaleContext';
 
 export function AccountOptions() {
@@ -16,6 +18,6 @@ export function AccountOptions() {
     if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
   }}>
     <button ref={trigger} className="icon-button" aria-label={t('Account options')} title={t('Account options')} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Settings size={18} aria-hidden="true" /></button>
-    {open && <div className="account-options-menu" id={id}><p>{t('Interface language')}</p><LanguageSwitcher /></div>}
+    {open && <div className="account-options-menu" id={id}><p>{t('Theme')}</p><ThemeSwitcher /><p>{t('Interface language')}</p><LanguageSwitcher /><Link className="account-options-link" to="/about" onClick={() => setOpen(false)}><Info size={16} aria-hidden="true" />{t('About this build')}</Link></div>}
   </div>;
 }

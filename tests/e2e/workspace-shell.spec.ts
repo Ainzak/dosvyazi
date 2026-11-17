@@ -26,7 +26,7 @@ test('workspace navigation preserves a muted voice session, settings and keyboar
   const dock = page.getByRole('region', { name: 'Voice controls', exact: true });
   await expect(dock).toContainText('Connected · Muted', { timeout: 15_000 });
   await workspaceLink(page, 'general');
-  await expect(dock.getByRole('button', { name: 'Enable microphone', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(dock.page().getByRole('button', { name: 'Enable microphone', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('slider', { name: 'Output volume', exact: true })).not.toBeVisible();
   await page.screenshot({ path: info.outputPath('workspace-channel.png'), fullPage: true });
   await audioSettings(page);
@@ -51,8 +51,10 @@ test('workspace navigation preserves a muted voice session, settings and keyboar
     await page.keyboard.press('Escape');
     await expect(menu).toBeFocused();
   }
+  // The rail opens the community's last (here: first) text channel, like Discord.
   await workspaceLink(page, `Open ${name}`);
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/channels\/[^/]+$/);
+  await expect(page.locator('.community-menu-trigger')).toContainText(name);
   await workspaceLink(page, 'Gatherings');
   await expect(page.getByRole('heading', { name: 'Gatherings', exact: true })).toBeVisible();
   await expect(dock).toContainText('Connected · Muted');

@@ -98,7 +98,7 @@ test('screen audio uses a separate non-speech capture and Opus policy', async ({
   await page.getByRole('button', { name: 'Share screen', exact: true }).click();
   const source = page.getByRole('dialog', { name: 'Share your screen', exact: true });
   await source.getByLabel('Sound source', { exact: true }).selectOption('system');
-  await expect(source.getByText('System audio can send other participants their own voices back. Use headphones and prefer a selected tab or application.')).toBeVisible();
+  await expect(source.getByText('System audio can include the voices in this call.')).toBeVisible();
   await source.getByRole('button', { name: 'Choose source', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.continuityFixture.options)).toMatchObject({ windowAudio: 'system', systemAudio: 'include', audio: { restrictOwnAudio: true } });
@@ -153,7 +153,9 @@ test('screen sound survives simultaneous microphone speech, mute, processing and
     await expect(receiver.getByRole('region', { name: 'Voice controls', exact: true })).toContainText('Connected · Muted', { timeout: 20_000 });
     await joinVoice(page);
     await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 20_000 });
-    await startScreenShare(page, true); await expect(receiver.locator('audio')).toHaveCount(1, { timeout: 15_000 });
+    await startScreenShare(page, true);
+    await receiver.getByRole('button', { name: 'View shared video (1)', exact: true }).click();
+    await expect(receiver.locator('audio')).toHaveCount(1, { timeout: 15_000 });
     const original = await receiver.locator('audio').evaluate(e => ((e as HTMLAudioElement).srcObject as MediaStream).getAudioTracks()[0]!.id);
     const evidence: { phase: string; minimumDb: number; count: number; unmuted: boolean }[] = [];
     const check = async (phase: string) => {

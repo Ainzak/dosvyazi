@@ -18,7 +18,7 @@ import { ApiError } from '../../api/http';
 
 export type VoiceSnapshot = {
   call: string | null; conversation: string | null; community: string | null; channel: string | null; identity: string | null; name: string; status: string; error: string | null;
-  muted: boolean; deafened: boolean; input: string; output: string; canSpeak: boolean;
+  muted: boolean; deafened: boolean; joinMuted: boolean; joinDeafened: boolean; input: string; output: string; canSpeak: boolean;
   devices: MediaDeviceInfo[]; participants: VoiceState['participants']; speakers: string[]; changingAudio: boolean;
   microphones: Record<string, 'enabled' | 'muted'>;
   playbackBlocked: boolean; startingPlayback: boolean; volume: number;
@@ -26,14 +26,14 @@ export type VoiceSnapshot = {
   changingNoiseSuppression: boolean; noiseSuppressionError: string | null;
   enhancedNoise: boolean; enhancedNoiseSupported: boolean; enhancedNoiseApplied: boolean; enhancedStarting: boolean; enhancedNoiseError: string | null;
   canShareScreen: boolean; canUseCamera: boolean; camera: boolean; sharing: boolean; changingMedia: boolean;
-  cameraDevice: string; mediaError: string | null; videos: VoiceVideo[];
+  cameraDevice: string; mediaError: string | null; videos: VoiceVideo[]; viewingVideo: boolean;
   quality: MediaQuality; changingQuality: QualitySource | null; qualityError: string | null;
   screenContent: ScreenContent; changingScreenContent: boolean; screenContentError: string | null;
   receiving: 'all' | 'screen' | 'none'; connection: ConnectionStats; receivingError: string | null;
   participantAudio: Record<string, { volume: number; muted: boolean }>;
   pushToTalk: boolean; pttHeld: boolean; shortcuts: VoiceShortcuts;
 };
-export type VoiceVideo = { id: string; identity: string; local: boolean; source: 'camera' | 'screen'; track: LocalVideoTrack | RemoteVideoTrack | undefined; receiving: boolean; audio: 'shared' | 'paused' | 'none' };
+export type VoiceVideo = { id: string; identity: string; local: boolean; source: 'camera' | 'screen'; track: LocalVideoTrack | RemoteVideoTrack | undefined; receiving: boolean; audio: 'shared' | 'paused' | 'none'; audioMuted: boolean };
 function savedReceiving(): VoiceSnapshot['receiving'] {
   try { const value = localStorage.getItem('dosvyazi-receive-video'); return value === 'screen' || value === 'none' ? value : 'all'; }
   catch { return 'all'; }
@@ -41,6 +41,15 @@ function savedReceiving(): VoiceSnapshot['receiving'] {
 function savedPtt() {
   try { return { pushToTalk: localStorage.getItem('dosvyazi-push-to-talk') === 'true' }; }
   catch { return { pushToTalk: false }; }
+}
+function storedJoin() {
+  // The state you join with, like a game client's persistent mute/deafen buttons. First use joins unmuted.
+  try { return { joinMuted: localStorage.getItem('dosvyazi-join-muted') === 'true', joinDeafened: localStorage.getItem('dosvyazi-join-deafened') === 'true' }; }
+  catch { return null; }
+}
+const savedJoin = () => storedJoin() ?? { joinMuted: false, joinDeafened: false };
+function saveJoin(joinMuted: boolean, joinDeafened: boolean) {
+  try { localStorage.setItem('dosvyazi-join-muted', String(joinMuted)); localStorage.setItem('dosvyazi-join-deafened', String(joinDeafened)); } catch { /* The preference still applies for this page. */ }
 }
 function savedVolume() {
   try { const stored = localStorage.getItem('dosvyazi-output-volume'); const n = stored === null ? 100 : Number(stored); return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 100; }
@@ -57,11 +66,11 @@ function enhancedFailure(error: unknown) {
 }
 const microphoneIsLive = (track: LocalAudioTrack) => track.mediaStreamTrack.readyState === 'live';
 const initial = (): VoiceSnapshot => ({ call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
-  muted: true, deafened: false, input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(),
+  muted: true, deafened: false, ...savedJoin(), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(),
   noiseSuppression: savedNoiseSuppression(), noiseSuppressionSupported: navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression === true,
   noiseSuppressionApplied: null, changingNoiseSuppression: false, noiseSuppressionError: null,
   enhancedNoise: savedEnhancedNoise(), enhancedNoiseSupported: enhancedNoiseSupported(), enhancedNoiseApplied: false, enhancedStarting: false, enhancedNoiseError: null,
-  canShareScreen: false, canUseCamera: false, camera: false, sharing: false, changingMedia: false, cameraDevice: 'default', mediaError: null, videos: [],
+  canShareScreen: false, canUseCamera: false, camera: false, sharing: false, changingMedia: false, cameraDevice: 'default', mediaError: null, videos: [], viewingVideo: false,
   quality: savedMediaQuality(), changingQuality: null, qualityError: null,
   screenContent: savedScreenContent(), changingScreenContent: false, screenContentError: null,
   receiving: savedReceiving(), connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, ...savedPtt(), pttHeld: false, shortcuts: savedShortcuts() });
@@ -80,8 +89,7 @@ export class VoiceClient {
   private lastHeartbeat = 0;
   private lastAttempt = 0;
   private mutedBeforeDeafen = true;
-  private audio = new Map<RemoteAudioTrack, HTMLMediaElement>();
-  private audioOwners = new Map<RemoteAudioTrack, string>();
+  private audio = new Map<RemoteAudioTrack, { element: HTMLMediaElement; participant: Participant; source: Track.Source }>();
   private ptt: PttMicrophone | undefined;
   private enhanced: GatedMicrophone | undefined;
   private enhancedIntent = 0;
@@ -98,6 +106,7 @@ export class VoiceClient {
   private capture = new Set<LocalTrack>();
   private qualityCapture = new Set<LocalTrack>();
   private blockedVideo = new Set<string>();
+  private mutedScreenShares = new Set<string>();
   private statsTimer: ReturnType<typeof setInterval> | undefined;
   private statsPending: Room | undefined;
   private statsStarted = 0;
@@ -134,7 +143,7 @@ export class VoiceClient {
     const old = this.room; this.room = undefined;
     this.pttIntent++; this.ptt?.dispose(); this.ptt = undefined; this.pttOpening = false; this.pttKeyboardHeld = false;
     this.enhancedIntent++; this.enhanced?.dispose(); this.enhanced = undefined;
-    clearInterval(this.statsTimer); this.statsTimer = undefined; this.blockedVideo.clear();
+    clearInterval(this.statsTimer); this.statsTimer = undefined; this.blockedVideo.clear(); this.mutedScreenShares.clear();
     this.update({ connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, pttHeld: false });
     for (const track of this.qualityCapture) track.stop(); this.qualityCapture.clear();
     this.noiseEpoch++;
@@ -146,7 +155,8 @@ export class VoiceClient {
       enhancedNoiseApplied: false, enhancedStarting: false, enhancedNoiseError: null, changingScreenContent: false, screenContentError: null });
     for (const [participant, listener] of this.speakerSubscriptions) participant.off(ParticipantEvent.IsSpeakingChanged, listener);
     this.speakerSubscriptions.clear();
-    for (const element of this.audio.values()) element.remove(); this.audio.clear(); this.audioOwners.clear();
+    for (const { element } of this.audio.values()) element.remove();
+    this.audio.clear();
     if (old) { old.removeAllListeners(); this.disconnecting = old.disconnect().catch(() => {}); }
   }
   private moderated() {
@@ -200,7 +210,11 @@ export class VoiceClient {
     const epoch = this.epoch;
     this.lastAttempt = Date.now();
     if (fresh) this.request = crypto.randomUUID();
-    this.update({ community: conversation ? null : community, call: conversation ? community : null, conversation, channel, name, status: 'Joining', error: null });
+    const starting = !this.value.community && !this.value.call;
+    // Re-read storage so a choice made in another tab applies; keep the in-memory choice if storage is unavailable.
+    if (starting) { this.update(storedJoin() ?? {}); this.mutedBeforeDeafen = this.value.joinMuted || this.value.pushToTalk; }
+    this.update({ community: conversation ? null : community, call: conversation ? community : null, conversation, channel, name, status: 'Joining', error: null,
+      ...(starting ? { muted: this.value.joinMuted || this.value.joinDeafened || this.value.pushToTalk, deafened: this.value.joinDeafened } : {}) });
     try {
       const grant = await (conversation ? joinCall(community, this.request) : joinVoice(community, this.request, channel));
       if (epoch !== this.epoch) return;
@@ -226,14 +240,17 @@ export class VoiceClient {
         if (track.kind === Track.Kind.Video) { this.syncMedia(room); return; }
         if (track.kind !== Track.Kind.Audio) return;
         const audioTrack = track as RemoteAudioTrack;
-        const element = audioTrack.attach();
-        this.audio.set(audioTrack, element); this.audioOwners.set(audioTrack, participant.identity); this.applyPlayback();
+        const element = document.createElement('audio');
+        element.muted = true;
+        this.audio.set(audioTrack, { element, participant, source: publication.source });
+        audioTrack.attach(element);
+        this.applyPlayback();
         element.hidden = true; document.body.append(element);
         if (publication.source === Track.Source.Microphone) this.activity?.observe(audioTrack);
       });
-      room.on(RoomEvent.TrackUnsubscribed, track => { const audioTrack = track as RemoteAudioTrack; const element = this.audio.get(audioTrack); element?.remove(); this.audio.delete(audioTrack); this.audioOwners.delete(audioTrack); this.activity?.remove(audioTrack); this.syncSpeakers(room); this.syncMedia(room); });
+      room.on(RoomEvent.TrackUnsubscribed, track => { const audioTrack = track as RemoteAudioTrack; this.audio.get(audioTrack)?.element.remove(); this.audio.delete(audioTrack); this.activity?.remove(audioTrack); this.syncSpeakers(room); this.syncMedia(room); });
       room.on(RoomEvent.TrackPublished, () => { this.applyReceiving(room); this.syncSpeakers(room); this.syncMedia(room); });
-      room.on(RoomEvent.TrackUnpublished, () => { this.syncSpeakers(room); this.syncMedia(room); });
+      room.on(RoomEvent.TrackUnpublished, publication => { this.mutedScreenShares.delete(publication.trackSid); this.applyReceiving(room); this.syncSpeakers(room); this.syncMedia(room); });
       room.on(RoomEvent.TrackSubscriptionFailed, () => { if (this.room === room) this.update({ receivingError: 'A media subscription failed. Retry receiving or reconnect if it persists.' }); });
       room.on(RoomEvent.LocalTrackPublished, publication => { if (this.room === room && publication.source === Track.Source.Microphone && publication.track?.kind === Track.Kind.Audio) this.activity?.observe(publication.track as LocalAudioTrack); this.syncSpeakers(room); this.syncMedia(room); });
       room.on(RoomEvent.LocalTrackUnpublished, publication => { if (publication.track?.kind === Track.Kind.Audio) this.activity?.remove(publication.track as LocalAudioTrack); this.syncSpeakers(room); this.syncMedia(room); });
@@ -254,8 +271,12 @@ export class VoiceClient {
         else { this.releasePtt(); this.stopMedia(room); this.update({ status: 'Reconnecting', speakers: [] }); }
       });
       room.on(RoomEvent.ActiveSpeakersChanged, () => this.syncSpeakers(room));
-      room.on(RoomEvent.TrackMuted, () => { this.syncSpeakers(room); this.syncMedia(room); });
-      room.on(RoomEvent.TrackUnmuted, () => { this.syncSpeakers(room); this.syncMedia(room); });
+      const syncTrackState = (publication: { source: Track.Source }) => {
+        if (publication.source === Track.Source.ScreenShare) this.applyReceiving(room);
+        this.syncSpeakers(room); this.syncMedia(room);
+      };
+      room.on(RoomEvent.TrackMuted, syncTrackState);
+      room.on(RoomEvent.TrackUnmuted, syncTrackState);
       room.on(RoomEvent.AudioPlaybackStatusChanged, playing => { if (this.room === room) this.update({ playbackBlocked: !playing }); });
       await room.connect(grant.url, grant.token, { autoSubscribe: false });
       if (epoch !== this.epoch || this.room !== room) { await room.disconnect(); return; }
@@ -354,10 +375,12 @@ export class VoiceClient {
     this.applyPlayback();
   }
   private applyPlayback() {
-    for (const [track, element] of this.audio) {
-      const level = this.value.participantAudio[this.audioOwners.get(track) ?? ''];
+    for (const { element, participant, source } of this.audio.values()) {
+      const level = source === Track.Source.Microphone ? this.value.participantAudio[participant.identity] : undefined;
+      const screen = participant.getTrackPublication(Track.Source.ScreenShare);
       element.volume = this.value.volume * (level?.volume ?? 100) / 10000;
-      element.muted = this.value.deafened || level?.muted === true;
+      element.muted = this.value.deafened || level?.muted === true || (source === Track.Source.ScreenShareAudio &&
+        (!this.wantsScreenAudio(participant) || (screen !== undefined && this.mutedScreenShares.has(screen.trackSid))));
     }
   }
   private pttDown = (event: KeyboardEvent) => {
@@ -712,6 +735,20 @@ export class VoiceClient {
       }
     } finally { if (this.room === room && epoch === this.noiseEpoch) this.update({ changingNoiseSuppression: false }); }
   }
+  /** User panel mic button: works before joining and remembers the choice for the next join. */
+  async preferMicrophone(muted: boolean) {
+    const joinDeafened = muted ? this.value.joinDeafened : false;
+    saveJoin(muted, joinDeafened); this.update({ joinMuted: muted, joinDeafened });
+    if (!this.room) return;
+    if (!muted && this.value.deafened) await this.deafen(false);
+    else await this.microphone(muted);
+  }
+  /** User panel deafen button: works before joining and remembers the choice for the next join. */
+  async preferDeafen(deafened: boolean) {
+    const joinMuted = this.value.joinMuted;
+    saveJoin(joinMuted, deafened); this.update({ joinDeafened: deafened, joinMuted });
+    if (this.room) await this.deafen(deafened);
+  }
   async microphone(muted: boolean) {
     if (muted && this.value.enhancedStarting) { this.cancelEnhancedMicrophone(); return; }
     if (this.value.pushToTalk) { if (muted) this.releasePtt(); else return; }
@@ -773,7 +810,7 @@ export class VoiceClient {
     }
     if (room && deafened && this.value.changingQuality === 'audio' && !this.value.deafened) {
       this.mutedBeforeDeafen = this.value.muted;
-      for (const element of this.audio.values()) element.muted = true;
+      for (const { element } of this.audio.values()) element.muted = true;
       this.update({ deafened: true });
       await this.muteQualityCapture(room);
       if (this.room === room) await room.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio)?.audioTrack?.mute().catch(() => {});
@@ -839,6 +876,18 @@ export class VoiceClient {
     try { localStorage.setItem('dosvyazi-receive-video', value); } catch { /* Session preference still applies. */ }
     if (this.room) { this.applyReceiving(this.room, true); this.syncMedia(this.room); }
   }
+  viewVideo(viewingVideo: boolean) {
+    if (this.value.viewingVideo === viewingVideo) return;
+    this.update({ viewingVideo });
+    if (this.room) this.applyReceiving(this.room);
+  }
+  muteScreenAudio(id: string, muted: boolean) {
+    const room = this.room;
+    if (!room || !this.value.videos.some(video => video.id === id && !video.local && video.source === 'screen')) return;
+    if (muted) this.mutedScreenShares.add(id); else this.mutedScreenShares.delete(id);
+    this.applyPlayback();
+    this.syncMedia(room);
+  }
   receiveVideo(id: string, receive: boolean) {
     const room = this.room;
     const participant = room && [...room.remoteParticipants.values()].find(p => p.videoTrackPublications.has(id));
@@ -851,10 +900,16 @@ export class VoiceClient {
   private wantsVideo(source: Track.Source, identity: string) {
     return !this.blockedVideo.has(`${identity}:${source}`) && this.value.receiving !== 'none' && (this.value.receiving === 'all' || source === Track.Source.ScreenShare);
   }
+  private wantsScreenAudio(participant: Participant) {
+    const screen = participant.getTrackPublication(Track.Source.ScreenShare);
+    return this.value.viewingVideo && !!screen && !screen.isMuted && this.wantsVideo(Track.Source.ScreenShare, participant.identity);
+  }
   private applyReceiving(room: Room, retry = false) {
     if (this.room !== room) return;
+    this.applyPlayback();
     for (const participant of room.remoteParticipants.values()) for (const publication of participant.trackPublications.values()) {
-      const wanted = publication.kind !== Track.Kind.Video || this.wantsVideo(publication.source, participant.identity);
+      const wanted = publication.source === Track.Source.ScreenShareAudio ? this.wantsScreenAudio(participant)
+        : publication.kind !== Track.Kind.Video || this.wantsVideo(publication.source, participant.identity);
       if (publication.isDesired !== wanted || (retry && wanted && !publication.isSubscribed)) publication.setSubscribed(wanted);
     }
   }
@@ -893,17 +948,20 @@ export class VoiceClient {
         const hasAudio = !!audio && (!local || audio.audioTrack?.mediaStreamTrack.readyState === 'live');
         videos.push({ id: publication.trackSid, identity: participant.identity, local: participant === room.localParticipant,
           source: publication.source === Track.Source.Camera ? 'camera' : 'screen', track, receiving: local || this.wantsVideo(publication.source, participant.identity),
-          audio: publication.source !== Track.Source.ScreenShare || !hasAudio ? 'none' : audio.isMuted ? 'paused' : 'shared' });
+          audio: publication.source !== Track.Source.ScreenShare || !hasAudio ? 'none' : audio.isMuted ? 'paused' : 'shared',
+          audioMuted: this.mutedScreenShares.has(publication.trackSid) });
       }
     }
     const sharing = videos.some(video => video.local && video.source === 'screen');
     const clearAudioNotice = !sharing && this.value.sharing && this.value.mediaError === 'This source or browser did not provide screen audio. Your screen is still shared.';
+    if (videos.length === 0) this.viewVideo(false);
     this.update({ videos, camera: videos.some(video => video.local && video.source === 'camera'), sharing, ...(clearAudioNotice ? { mediaError: null } : {}) });
   }
 
   // Stop physical tracks synchronously; pending picker results are rejected by the epoch guard.
   private stopMedia(room: Room | undefined) {
     this.mediaEpoch++;
+    this.viewVideo(false);
     for (const track of this.capture) track.stop();
     this.capture.clear();
     if (room) for (const publication of room.localParticipant.trackPublications.values()) {

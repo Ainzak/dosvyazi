@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Ellipsis, Paperclip, X } from 'lucide-react';
+import { Ellipsis, CirclePlus, X } from 'lucide-react';
 import { useI18n } from '../../i18n/LocaleContext';
 
 export function MessageAvatar({ name, user }: { name: string; user: string }) {
@@ -42,7 +42,7 @@ export function ComposerTools({ children, recording }: { children: ReactNode; re
     return () => { document.removeEventListener('pointerdown', outside); form?.removeEventListener('submit', submitted); };
   }, [expanded, recording]);
   return <div className="composer-tools" ref={root}>
-    <button ref={trigger} type="button" className="secondary-button" aria-label={t('Attach / record')} title={t('Attach / record')} aria-expanded={expanded} disabled={recording} onClick={() => setOpen(!open)}><Paperclip size={18} aria-hidden="true" /></button>
+    <button ref={trigger} type="button" className="secondary-button" aria-label={t('Attach / record')} title={t('Attach / record')} aria-expanded={expanded} disabled={recording} onClick={() => setOpen(!open)}><CirclePlus size={20} aria-hidden="true" /></button>
     <div className="composer-attachments" role="region" aria-label={t('Attachments and recording')} hidden={!expanded} onKeyDown={event => { if (event.key === 'Escape' && !recording) { event.stopPropagation(); close(); } }}>
       <div className="composer-tools-heading"><h3>{t('Attachments and recording')}</h3><button type="button" className="icon-button" aria-label={t('Close attachments')} disabled={recording} onClick={close}><X size={20} aria-hidden="true" /></button></div>
       {children}

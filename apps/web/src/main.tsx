@@ -14,6 +14,10 @@ import './layout/gatherings.css';
 import './layout/management.css';
 import './layout/threads.css';
 import './layout/forums.css';
+import './layout/sidebar.css';
+import './layout/chat.css';
+import './layout/themes.css';
+import { applyTheme, storedTheme } from './layout/theme';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: {
   // Retry only reads interrupted by transient transport/service failures.
@@ -22,6 +26,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: {
   retryDelay: attempt => Math.min(1000 * 2 ** attempt, 3000), refetchInterval: 15_000, refetchOnWindowFocus: true,
 } } });
 
+applyTheme(storedTheme());
 registerDeliveryWorker();
 
 createRoot(document.getElementById('root')!).render(

@@ -9,7 +9,35 @@ export async function workspaceLink(page: Page, name: string) {
     await page.getByRole('link', { name: 'Dosvyazi home', exact: true }).click(); await openWorkspaceNavigation(page);
   }
   if (name === 'Bookmarks') link = page.getByRole('link', { name: 'My bookmarks', exact: true });
+  // A route change (for example a finished community join) closes the phone drawer; open it again if needed.
+  if (!await link.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await openWorkspaceNavigation(page);
+  // Voice channel links join with one click. Unless a test chose otherwise, join muted like the earlier explicit flow.
+  if (await link.evaluate(element => !!element.closest('.voice-channel-entry'))) await preferJoinMuted(page);
   await link.click();
+}
+
+export async function preferJoinMuted(page: Page, muted = true, overwrite = false) {
+  await page.evaluate(({ muted, overwrite }) => {
+    if (overwrite || localStorage.getItem('dosvyazi-join-muted') === null) localStorage.setItem('dosvyazi-join-muted', String(muted));
+  }, { muted, overwrite });
+}
+
+/** The voice page's explicit Join voice button, joining muted unless the test chose otherwise. */
+export async function clickJoinVoice(page: Page) {
+  await preferJoinMuted(page, true, true);
+  await page.getByRole('button', { name: 'Join voice', exact: true }).click();
+}
+
+/** Opens a voice channel page without joining it (the sidebar link joins with one click). */
+export async function viewVoiceChannel(page: Page, name = 'Voice room') {
+  await openWorkspaceNavigation(page);
+  const link = page.getByRole('link', { name, exact: true });
+  if (!await link.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await openWorkspaceNavigation(page);
+  const href = await link.getAttribute('href');
+  await closeWorkspaceNavigation(page);
+  // In-app navigation keeps an existing voice session, unlike a full page load.
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, href!);
+  await expect(page).toHaveURL(url => url.pathname === href);
 }
 
 export async function openWorkspaceNavigation(page: Page) {
@@ -46,17 +74,29 @@ export async function composerTools(page: Page) {
 export async function messageAction(scope: Page | Locator, name: string) {
   const page = 'page' in scope ? scope.page() : scope;
   const action = scope.getByRole('button', { name, exact: true });
+  // Wait for the message itself; quick actions (like Reply) are in its hover toolbar, the rest in "…".
+  if (!('goto' in scope)) await scope.waitFor({ state: 'visible' });
   if (!await action.isVisible()) await scope.locator('.message-action-menu').filter({ has: page.getByRole('button', { name, exact: true, includeHidden: true }) }).locator('summary').click();
   await action.click();
 }
 
+/** Opens the community name menu in the sidebar (or drawer on phones). */
+export async function communityMenu(page: Page) {
+  await openWorkspaceNavigation(page);
+  const trigger = page.locator('.community-menu-trigger');
+  if (!await trigger.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await openWorkspaceNavigation(page);
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+}
+
 export async function communityOverview(page: Page) {
   if (/^\/communities\/[^/]+\/?$/.test(new URL(page.url()).pathname)) return;
-  await workspaceLink(page, 'Community overview');
+  await communityMenu(page);
+  await page.getByRole('link', { name: 'Community settings', exact: true }).click();
+  await closeWorkspaceNavigation(page);
 }
 
 export async function createInvitation(page: Page) {
-  await communityOverview(page); await openWorkspaceNavigation(page);
+  await communityOverview(page); await communityMenu(page);
   await page.getByRole('button', { name: 'Invite people', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite people', exact: true });
   await dialog.getByRole('button', { name: 'Create invitation', exact: true }).click();
@@ -74,9 +114,10 @@ export async function joinVoice(page: Page) {
   // A community-join mutation can still be awaiting its response. Opening the
   // mobile drawer before that navigation completes correctly closes it again.
   if (/^\/communities\/?$/.test(new URL(page.url()).pathname)) await expect(page).toHaveURL(/\/communities\/[^/]+/);
+  await preferJoinMuted(page, true, true);
   const button = page.getByRole('button', { name: 'Join voice', exact: true });
-  if (!await button.isVisible()) await workspaceLink(page, 'Voice room');
-  await button.click();
+  if (await button.isVisible()) await button.click();
+  else await workspaceLink(page, 'Voice room');
 }
 
 export async function channelSearch(page: Page) {

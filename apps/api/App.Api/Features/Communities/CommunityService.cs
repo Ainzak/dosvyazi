@@ -47,8 +47,13 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
             var access = await ChannelAccess.VoiceAsync(database, id, room.ChannelId, user, cancellationToken);
             if (!access.View) continue;
             var categoryName = room.CategoryId is Guid categoryId ? await database.Categories.Where(c => c.Id == categoryId && c.CommunityId == id).Select(c => c.Name).SingleAsync(cancellationToken) : null;
-            var occupants = await database.VoiceLeases.CountAsync(l => l.CommunityId == id && l.ChannelId == room.ChannelId && l.Active && l.Generation == room.Generation && l.ExpiresAt > DateTimeOffset.UtcNow, cancellationToken);
-            voiceChannels.Add(new(room.ChannelId.ToString(), room.Name, categoryName, access.Connect, occupants));
+            var now = DateTimeOffset.UtcNow;
+            var leases = await database.VoiceLeases.AsNoTracking().Where(l => l.CommunityId == id && l.ChannelId == room.ChannelId && l.Active && l.Generation == room.Generation && l.ExpiresAt > now)
+                .Join(database.Users, lease => lease.UserId, account => account.Id, (lease, account) => new { lease.UserId, account.DisplayName }).ToArrayAsync(cancellationToken);
+            // Names come from the same active leases as the count, so only viewers of this channel see who is connected.
+            var members = leases.DistinctBy(l => l.UserId).OrderBy(l => l.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .Select(l => new VoiceChannelMember(l.UserId.ToString(), l.DisplayName)).ToArray();
+            voiceChannels.Add(new(room.ChannelId.ToString(), room.Name, categoryName, access.Connect, leases.Length, members));
         }
         var result = new CommunityDetails(id.ToString(), community.Name, community.OwnerId.ToString(), community.OwnerId == user ? "Owner" : "Member", count, visible.ToArray(), permissions.Permissions, permissions.Rank, voice.View, voiceChannels.ToArray());
         await tx.CommitAsync(cancellationToken);

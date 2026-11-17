@@ -3,13 +3,16 @@ import { ThreadActions } from '../threads/ThreadActions';
 import { listThreads, threadHref, threadKeys } from '../../api/threads';
 import { ImageSendOptions } from './ImageSendOptions';
 import { useHistoryWindow, captureMessageAnchor, restoreMessageAnchor } from './historyWindow';
-import { SendHorizontal } from 'lucide-react';
+import { Bell, MessagesSquare, Reply, SendHorizontal } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { WorkspaceHeaderTarget } from '../../layout/WorkspaceHeader';
+import type { Scope } from '../../api/navigation';
 import { sendOnEnter } from './composerKeyboard';
 import { ComposerTools, MessageAvatar } from './ConversationUi';
 import { StickerPicker, StickerSelection } from '../stickers/StickerPicker';
 import * as stickers from '../../api/stickers';
 import { useI18n } from '../../i18n/LocaleContext';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HubConnectionBuilder, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UserProfile } from '../../api/accounts';
@@ -27,7 +30,25 @@ import { BookmarkButton, DraftReferences, FocusedMessage, MentionLabels, Mention
 import { navigationKeys } from '../../api/navigation';
 import type { Member } from '../../api/navigation';
 
-export function MessageTimeline({ community, channel, user, canSend = true, canManageMessages = false, sendDeniedBy = null, threads = false }: { community: string; channel: string; user: UserProfile; canSend?: boolean; canManageMessages?: boolean; sendDeniedBy?: string | null; threads?: boolean }) {
+/** Discord groups follow-ups from the same author within a few minutes under one header. */
+const groupWindowMs = 7 * 60 * 1000;
+function continuesGroup(previous: { authorId: string; createdAt: string } | undefined, message: { authorId: string; createdAt: string; replyToId?: string | null }) {
+  if (!previous || previous.authorId !== message.authorId || message.replyToId) return false;
+  const gap = Date.parse(message.createdAt) - Date.parse(previous.createdAt);
+  return gap >= 0 && gap < groupWindowMs && new Date(message.createdAt).toDateString() === new Date(previous.createdAt).toDateString();
+}
+
+/** Threads and notification settings live in the channel header, like Discord. */
+function ChannelHeaderTools({ threads, scope }: { threads: string | null; scope: Scope }) {
+  const { t } = useI18n(); const target = useContext(WorkspaceHeaderTarget);
+  const tools = <div className="channel-header-actions channel-conversation-tools" role="group" aria-label={t('Conversation tools')}>
+    {threads && <Link className="icon-button" to={threads} aria-label={t('Message threads')} title={t('Message threads')}><MessagesSquare size={19} aria-hidden="true" /></Link>}
+    <NotificationPreference scope={scope} icon={<Bell size={19} aria-hidden="true" />} />
+  </div>;
+  return target ? createPortal(tools, target) : tools;
+}
+
+export function MessageTimeline({ community, channel, user, canSend = true, canManageMessages = false, sendDeniedBy = null, threads = false, channelName }: { community: string; channel: string; user: UserProfile; canSend?: boolean; canManageMessages?: boolean; sendDeniedBy?: string | null; threads?: boolean; channelName?: string}) {
   const { t, locale } = useI18n();
   const client = useQueryClient();
   const scope = { kind: 'channel' as const, container: channel, user: user.id };
@@ -147,7 +168,7 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
   return <div className="message-timeline">
     <div className={`connection-status${['Live', 'Connecting…'].includes(connectionState) ? ' is-quiet' : ''}`}><span role="status">{t(connectionState)}</span>{!['Live', 'Connecting…'].includes(connectionState) && <button className="secondary-button" onClick={() => setConnectionAttempt(value => value + 1)}>{t("Reconnect")}</button>}</div>
 
-    {feed.data && <>{threads && <Link className="about-link channel-threads-link" to={threadHref(community, channel)}>{t('Message threads')}</Link>}<NotificationPreference scope={scope} /><FocusedMessage scope={scope} /><MessageExtras user={user.id} community={community} channel={channel} watermark={feed.data.watermark} /></>}
+    {feed.data && <><ChannelHeaderTools threads={threads ? threadHref(community, channel) : null} scope={scope} /><FocusedMessage scope={scope} /><MessageExtras user={user.id} community={community} channel={channel} watermark={feed.data.watermark} /></>}
     {feed.isPending && <p role="status">{t("Loading messages…")}</p>}
     {feed.isError && <div className="message-error"><p role="alert">{t(feed.error.message)}</p><button className="secondary-button" onClick={() => void feed.refetch()}>{t("Retry history")}</button></div>}
     {feed.data?.hasOlder && <button className="secondary-button" onClick={() => older.mutate()} disabled={older.isPending}>{older.isPending ? t("Loading older messages…") : t("Load older messages")}</button>}
@@ -157,8 +178,9 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
     <ol ref={listElement} className="message-list" aria-label={t("Messages")} onScroll={event => {
       const list = event.currentTarget;
       followLatest.current = list.scrollHeight - list.scrollTop - list.clientHeight < 64;
-    }}>{historyWindow.messages.map((message, index) => <li aria-posinset={historyWindow.startIndex + index + 1} aria-setsize={historyWindow.total} className="message-row" key={message.id} data-message-id={message.id}><MessageAvatar name={message.authorName} user={message.authorId} /><div className="message-body">
-      <div className="message-meta"><Link to={`/profiles/${message.authorId}`}><strong>{message.authorName}</strong></Link><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div>
+    }}>{historyWindow.messages.map((message, index) => { const grouped = continuesGroup(historyWindow.messages[index - 1], message); return <li aria-posinset={historyWindow.startIndex + index + 1} aria-setsize={historyWindow.total} className={`message-row${grouped ? ' is-grouped' : ''}`} tabIndex={-1} key={message.id} data-message-id={message.id}>{grouped ? <span className="message-avatar-spacer" aria-hidden="true">{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span> : <MessageAvatar name={message.authorName} user={message.authorId} />}<div className="message-body">
+      <div className={`message-meta${grouped ? ' sr-only' : ''}`}><Link to={`/profiles/${message.authorId}`} tabIndex={grouped ? -1 : undefined}><strong>{message.authorName}</strong></Link><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div>
+      {canSend && <div className="message-hover-tools"><button type="button" className="icon-button message-quick-reply" aria-label={t('Reply')} title={t('Reply')} disabled={send.isPending} onClick={() => { setReply({ id: message.id, authorName: message.authorName }); document.getElementById('message-content')?.focus(); }}><Reply size={18} aria-hidden="true" /></button></div>}
       {message.replyToId && <ReplyReference scope={scope} message={message.replyToId} />}<MentionLabels user={user.id} users={message.mentionUserIds} />
       <MessageContent content={message.content} community={community} user={user.id} />
       {message.attachment?.kind === 'Voice' && <VoiceMessagePlayer url={attachmentUrl(community, channel, message.attachment.id)} duration={Number(message.attachment.durationMs)} />}
@@ -166,12 +188,12 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
       {message.updatedAt && <small>{t("Edited")}</small>}
       <MessageReactions message={message} user={user.id} community={community} channel={channel} canSend={canSend} />
       {threads && !branches.isError && branches.data?.threads.filter(branch => branch.rootMessageId === message.id).map(branch => <Link key={branch.id} className="about-link thread-badge" to={threadHref(community, channel, branch.id)}>{t(branch.archived ? 'Archived thread: {value}' : 'Thread: {value}', { value: branch.title })}{Number(branch.messageCount) > 0 && ` · ${t('{value} replies', { value: branch.messageCount })}`}{Number(branch.unread) > 0 && ` · ${t('{value} unread', { value: branch.unread })}`}</Link>)}
-      <MessageActions message={message} community={community} channel={channel} canEdit={canSend && message.authorId === user.id} canDelete={(canSend && message.authorId === user.id) || canManageMessages} refresh={async () => { await client.invalidateQueries({ queryKey: key }); }} navigation={<>{threads && <ThreadActions user={user.id} community={community} parent={channel} root={message.id} existing={!branches.isError ? branches.data?.threads.find(branch => branch.rootMessageId === message.id) : undefined} canCreate={canSend && !branches.isPending && !branches.isError} />}{canSend && <button type="button" className="secondary-button" disabled={send.isPending} onClick={event => { setReply({ id: message.id, authorName: message.authorName }); event.currentTarget.closest('details')?.removeAttribute('open'); document.getElementById('message-content')?.focus(); }}>{t('Reply')}</button>}<BookmarkButton scope={scope} message={message.id} /></>} />
-    </div></li>)}{(send.isPending || send.isError) && !request.current.confirmed && !feed.data?.messages.some(message => message.authorId === user.id && message.clientMessageId === request.current.id) && <li className="pending-message"><strong>{user.displayName}</strong><p>{send.variables}</p><span>{send.isPending ? t("Sending…") : t("Not confirmed. Retry with the same text.")}</span></li>}</ol>
+      <MessageActions message={message} community={community} channel={channel} canEdit={canSend && message.authorId === user.id} canDelete={(canSend && message.authorId === user.id) || canManageMessages} refresh={async () => { await client.invalidateQueries({ queryKey: key }); }} navigation={<>{threads && <ThreadActions user={user.id} community={community} parent={channel} root={message.id} existing={!branches.isError ? branches.data?.threads.find(branch => branch.rootMessageId === message.id) : undefined} canCreate={canSend && !branches.isPending && !branches.isError} />}<BookmarkButton scope={scope} message={message.id} /></>} />
+    </div></li>; })}{(send.isPending || send.isError) && !request.current.confirmed && !feed.data?.messages.some(message => message.authorId === user.id && message.clientMessageId === request.current.id) && <li className="pending-message"><strong>{user.displayName}</strong><p>{send.variables}</p><span>{send.isPending ? t("Sending…") : t("Not confirmed. Retry with the same text.")}</span></li>}</ol>
     {!canSend && <p role="status">{t("Read only: ")}{t(sendDeniedBy ?? 'SendMessage is not granted.') }</p>}
     {canSend && <form className="message-composer" onSubmit={event => { event.preventDefault(); if (!recording && !imageProcessing && !send.isPending && !fileError && (draft.trim() || file || sticker)) send.mutate(draft); }}>
       <DraftReferences reply={reply} mentions={mentions} clearReply={() => setReply(null)} removeMention={id => setMentions(values => values.filter(v => v.id !== id))} disabled={send.isPending} />
-      <label className="sr-only" htmlFor="message-content">{t("Message")}</label><div className="composer-input-row"><textarea aria-describedby="message-content-help" onKeyDown={sendOnEnter} id="message-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={2} required={!file && !sticker} disabled={send.isPending} placeholder={t("Write to your community…")} /><div className="composer-inline-tools">
+      <label className="sr-only" htmlFor="message-content">{t("Message")}</label><div className="composer-input-row"><textarea aria-describedby="message-content-help" onKeyDown={sendOnEnter} id="message-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={2} required={!file && !sticker} disabled={send.isPending} placeholder={channelName ? t('Message #{value}', { value: channelName }) : t("Write to your community…")} /><div className="composer-inline-tools">
       <MentionPicker scope={scope} selected={mentions} change={setMentions} disabled={send.isPending || recording} /><EmojiPicker community={community} user={user.id} disabled={send.isPending} pick={text => setDraft(value => (value + text).slice(0, 4000))} />
       <StickerPicker compact user={user.id} selected={sticker} disabled={send.isPending || recording} pick={next => { setSticker(next); if (next) { setFile(null); setFileError(null); setVoiceFile(false); if (fileInput.current) fileInput.current.value = ''; } }} />
       <ComposerTools recording={recording}><VoiceRecorder file={voiceFile ? file : null} disabled={send.isPending || !!sticker || (!!file && !voiceFile)} busy={setRecording} ready={next => { setFile(next); setSticker(null); setVoiceFile(!!next); setFileError(null); if (fileInput.current) fileInput.current.value = ''; }} />

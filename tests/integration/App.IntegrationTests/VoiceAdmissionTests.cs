@@ -193,7 +193,7 @@ public sealed partial class VoiceTests
     public async Task NamedVoiceChannelsIsolateLeasesPermissionsTransitionsAndConfiguration()
     {
         var fake = new FakeVoice(); await using var host = Factory(fake); using var owner = host.CreateClient(); using var member = host.CreateClient();
-        await Register(owner); await Register(member); var community = await Create(owner); await AddMember(owner, member, community);
+        var ownerProfile = await Register(owner); var memberProfile = await Register(member); var community = await Create(owner); await AddMember(owner, member, community);
         var id = Guid.Parse(community); var second = Guid.NewGuid();
         var p = (await owner.GetFromJsonAsync<AccessPolicy>($"/api/v1/communities/{community}/access"))!;
         var policy = p with { VoiceChannels = [.. p.VoiceChannels!, new(second, "Games", null)] };
@@ -205,6 +205,9 @@ public sealed partial class VoiceTests
         using var joined = await Send(member, extra + "/join", joinRequest); Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         var secondGrant = (await joined.Content.ReadFromJsonAsync<VoiceJoinDto>())!;
         Assert.Equal(HttpStatusCode.Conflict, (await Send(member, Path(community, "/join"), joinRequest)).StatusCode);
+        var occupied = (await owner.GetFromJsonAsync<CommunityDetails>($"/api/v1/communities/{community}"))!.VoiceChannels!;
+        Assert.Equal(memberProfile.Id, Assert.Single(occupied.Single(c => c.Id == second.ToString()).Members!).UserId);
+        Assert.Equal(ownerProfile.Id, Assert.Single(occupied.Single(c => c.Id == community).Members!).UserId);
         Assert.Equal(HttpStatusCode.NotFound, (await Send(member, Path(community, "/leave"), new VoiceLeaseRequest(Guid.Parse(secondGrant.LeaseId)))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Path(community, $"/channels/{Guid.NewGuid()}"))).StatusCode);
         p = (await owner.GetFromJsonAsync<AccessPolicy>($"/api/v1/communities/{community}/access"))!;
@@ -224,6 +227,7 @@ public sealed partial class VoiceTests
         Assert.Equal(HttpStatusCode.OK, (await Send(owner, $"/api/v1/communities/{community}/access", new SaveAccessRequest(Guid.NewGuid(), policy), "PUT")).StatusCode);
         var detail = (await member.GetFromJsonAsync<CommunityDetails>($"/api/v1/communities/{community}"))!;
         Assert.DoesNotContain(detail.VoiceChannels!, c => c.Id == second.ToString());
+        Assert.DoesNotContain(detail.VoiceChannels!.SelectMany(c => c.Members!), m => m.UserId == memberProfile.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(extra)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync($"/api/v1/communities/{community}/rights?kind=voice&channelId={second}")).StatusCode);
         var exported = (await owner.GetFromJsonAsync<CommunityConfiguration>($"/api/v1/communities/{community}/configuration"))!;

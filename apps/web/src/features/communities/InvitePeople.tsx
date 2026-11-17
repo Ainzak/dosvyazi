@@ -6,7 +6,8 @@ import { useI18n } from '../../i18n/LocaleContext';
 import { useSession } from '../accounts/useSession';
 import { X } from 'lucide-react';
 
-export function InvitePeople({ community, user }: { community: string; user: string }) {
+/** Without `open`, renders its own button; with `open`, a menu controls the dialog. */
+export function InvitePeople({ community, user, open: requested, onClose }: { community: string; user: string; open?: boolean; onClose?: () => void }) {
   const { t, locale } = useI18n(); const cache = useQueryClient(); const id = useId();
   const dialog = useRef<HTMLDialogElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const request = useRef({ hours: 0, id: crypto.randomUUID() });
@@ -25,8 +26,9 @@ export function InvitePeople({ community, user }: { community: string; user: str
   const known = invites.data?.find(invite => invite.id === create.data?.invite.id);
   const available = !known || (!known.revoked && (known.maxUses == null || Number(known.uses) < Number(known.maxUses)));
   const url = create.data && available && !create.data.invite.revoked && Date.parse(create.data.invite.expiresAt) > now ? `${location.origin}/invite/${create.data.code}` : '';
-  return <><button ref={trigger} type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => { setOpen(true); setNow(Date.now()); dialog.current?.showModal(); }}>{t('Invite people')}</button>
-    <dialog ref={dialog} className="management-dialog invite-dialog" aria-labelledby={`${id}-title`} onClose={() => { setOpen(false); trigger.current?.focus(); }} onClick={event => {
+  useEffect(() => { if (requested && !dialog.current?.open) { setOpen(true); setNow(Date.now()); dialog.current?.showModal(); } }, [requested]);
+  return <>{requested === undefined && <button ref={trigger} type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => { setOpen(true); setNow(Date.now()); dialog.current?.showModal(); }}>{t('Invite people')}</button>}
+    <dialog ref={dialog} className="management-dialog invite-dialog" aria-labelledby={`${id}-title`} onClose={() => { setOpen(false); trigger.current?.focus(); onClose?.(); }} onClick={event => {
       if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.currentTarget.close();
     }}><div className="invite-dialog-heading"><h2 id={`${id}-title`}>{t('Invite people')}</h2><button type="button" className="icon-button" aria-label={t('Close invitation dialog')} title={t('Close invitation dialog')} onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></div><p>{t('Create a link with an expiry time. There is no participant limit.')}</p>

@@ -14,6 +14,7 @@ import { HoldToTalk, VoiceUsabilitySettings } from './VoiceUsabilitySettings';
 import { orderedVoiceMembers } from './participantOrder';
 import { ScreenShareControl } from './ScreenShareControl';
 import { EnhancedNoiseSettings } from './EnhancedNoiseSettings';
+import { enterVoiceChannel } from './enterVoiceChannel';
 
 function savedScreenAudio() {
   try { return localStorage.getItem('dosvyazi-screen-audio') === 'true'; } catch { return false; }
@@ -29,7 +30,7 @@ export function VoicePanel({ community, name, user, canView = true, focused = fa
   const Heading = focused ? 'h1' : 'h2';
   const connected = voice.community === community && voice.channel === channel && voice.status === 'Connected';
   return <section className={`voice-panel${focused ? ' is-room' : ''}`} aria-labelledby="voice-heading"><div className="voice-room-heading"><span className="voice-room-symbol" aria-hidden="true"><Volume2 size={28} /></span><div><p className="eyebrow">{name}</p><Heading id="voice-heading">{channel === community ? t(channelName) : channelName}</Heading></div></div>
-    <p className="field-hint">{t("Members only. Join muted, then enable your microphone when ready.")}</p>
+    <p className="field-hint">{t("Members only. You join with the microphone and sound settings from your user panel.")}</p>
     {query.isPending ? <p role="status">{t("Checking voice room…")}</p> : query.isError ? <><p role="alert">{t("Voice is unavailable. ")}{t(query.error.message)}</p><button className="secondary-button" onClick={() => void query.refetch()}>{t("Retry voice check")}</button></> : <><p role="status">{query.data.status === 'Pending' ? t("Access changes pending. Reconnecting members after confirmation.") : query.data.controlUnavailable ? t("Voice service is unavailable.") : query.data.participants.length === 0 ? t("No one is in voice yet.") : t("{value} in voice", { value: query.data.participants.length })}</p>
         {!query.data.canSpeak && <p>{t("Listen only: ")}{query.data.deniedBy}</p>}
         {!query.data.canConnect && <p>{t("You cannot join: ")}{query.data.deniedBy}</p>}
@@ -44,13 +45,14 @@ export function VoicePanel({ community, name, user, canView = true, focused = fa
     {remove.isError && <p role="alert">{t(remove.error.message)}</p>}
     {!voice.community && !voice.call && <MicrophoneCheck key={`${user}:${community}`} input={voice.input} choose={id => client.inputPreference(id)} />}
     {voice.community === community && voice.channel === channel ? <div className="voice-room-session"><p role="status">{t(voice.status)}{voice.muted ? t(' · Muted') : t(' · Microphone on')}{voice.deafened ? t(' · Deafened') : ''}</p><p>{t('Your voice controls stay available while you browse.')}</p>{connected && (voice.camera || voice.sharing) && <p className="voice-publishing-notice">{t(voice.sharing ? 'You are sharing your screen.' : 'Your camera is on.')}</p>}</div> : <button className="primary-button" disabled={!!voice.call || query.isPending || query.isError || !query.data?.canConnect || query.data?.status === 'Pending' || query.data?.controlUnavailable || (!!voice.community && voice.status !== 'Connected')}
-        onClick={() => { void (async () => { if (voice.community) await client.leave(); if (!client.snapshot().community) await client.join(community, `${name} · ${channel === community ? t(channelName) : channelName}`, true, channel); })(); }}>{t(voice.community ? "Move to this voice channel" : "Join voice")}</button>}
+        onClick={() => void enterVoiceChannel(client, community, channel, `${name} · ${channel === community ? t(channelName) : channelName}`)}>{t(voice.community ? "Move to this voice channel" : "Join voice")}</button>}
     {voice.call && <p>{t('End your personal call before joining a voice channel.')}</p>}
-    {voice.community && (voice.community !== community || voice.channel !== channel) && <p className="field-hint">{t("Moving ends your current microphone, camera and screen share. Join muted in the selected channel.")}</p>}
+    {voice.community && (voice.community !== community || voice.channel !== channel) && <p className="field-hint">{t("Moving ends your current camera and screen share.")}</p>}
   </section>;
 }
 
-export function VoiceDock() {
+/** Voice-connected panel. Mic and deafen live in the user panel on desktop and here on phones. */
+export function VoiceDock({ audioButtons = true }: { audioButtons?: boolean }) {
   const { t } = useI18n();
   const client = useVoiceClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
@@ -91,10 +93,10 @@ export function VoiceDock() {
   return <section className="voice-dock" aria-label={t("Voice controls")}>
     <div className="voice-dock-heading"><Volume2 size={18} aria-hidden="true" /><Link to={state.call ? `/messages/${state.conversation}` : voiceHref(state.community!, state.channel ?? state.community!)}>{state.name} {t(state.call ? ' · Call' : ' · Voice')}</Link></div><p role="status">{t(state.status)}{state.muted ? t(" · Muted") : t(" · Microphone on")}{state.deafened ? t(" · Deafened") : ''}</p>
     {!state.canSpeak && <p>{t("Listen only. SpeakVoice is denied.")}</p>}
-    <div className="voice-actions"><button className={`icon-button${state.muted ? ' is-muted' : ' is-active'}`} aria-label={state.muted ? t('Enable microphone') : t('Mute microphone')} title={state.muted ? t('Enable microphone') : t('Mute microphone')} aria-pressed={!state.muted} disabled={!connected || state.pushToTalk || state.deafened || (state.changingAudio && !(state.changingQuality === 'audio' && !state.muted)) || !state.canSpeak} onClick={() => void client.microphone(!state.muted)}>{state.muted ? <MicOff size={22} aria-hidden="true" /> : <Mic size={22} aria-hidden="true" />}</button>
-      <button className={`icon-button${state.deafened ? ' is-muted' : ''}`} aria-label={state.deafened ? t('Undeafen') : t('Deafen')} title={state.deafened ? t('Undeafen') : t('Deafen')} aria-pressed={state.deafened} disabled={!connected || (state.changingAudio && !((state.changingQuality === 'audio' || state.pushToTalk || state.enhancedStarting) && !state.deafened))} onClick={() => void client.deafen(!state.deafened)}>{state.deafened ? <HeadphoneOff size={22} aria-hidden="true" /> : <Headphones size={22} aria-hidden="true" />}</button>
+    <div className="voice-actions">{audioButtons && <><button className={`icon-button${state.muted ? ' is-muted' : ' is-active'}`} aria-label={state.muted ? t('Enable microphone') : t('Mute microphone')} title={state.muted ? t('Enable microphone') : t('Mute microphone')} aria-pressed={!state.muted} disabled={!connected || state.pushToTalk || state.deafened || (state.changingAudio && !(state.changingQuality === 'audio' && !state.muted)) || !state.canSpeak} onClick={() => void client.microphone(!state.muted)}>{state.muted ? <MicOff size={22} aria-hidden="true" /> : <Mic size={22} aria-hidden="true" />}</button>
+      <button className={`icon-button${state.deafened ? ' is-muted' : ''}`} aria-label={state.deafened ? t('Undeafen') : t('Deafen')} title={state.deafened ? t('Undeafen') : t('Deafen')} aria-pressed={state.deafened} disabled={!connected || (state.changingAudio && !((state.changingQuality === 'audio' || state.pushToTalk || state.enhancedStarting) && !state.deafened))} onClick={() => void client.deafen(!state.deafened)}>{state.deafened ? <HeadphoneOff size={22} aria-hidden="true" /> : <Headphones size={22} aria-hidden="true" />}</button></>}
       <button ref={settingsButton} className="icon-button" aria-label={t('Audio and sharing settings')} title={t('Audio and sharing settings')} aria-expanded={settingsOpen} aria-controls="voice-settings" popoverTarget={nativePopover ? 'voice-settings' : undefined} onClick={nativePopover ? undefined : () => setSettingsOpen(!settingsOpen)}><SlidersHorizontal size={22} aria-hidden="true" /></button>
-      <button className="icon-button is-muted" aria-label={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} title={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} disabled={state.status === 'Joining' || state.status === 'Leaving'} onClick={() => void client.leave()}><Phone size={22} className="hangup-icon" aria-hidden="true" /></button>
+      <button className="icon-button is-muted voice-leave" aria-label={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} title={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} disabled={state.status === 'Joining' || state.status === 'Leaving'} onClick={() => void client.leave()}><Phone size={22} className="hangup-icon" aria-hidden="true" /></button>
       <button className={`icon-button${state.camera ? ' is-active' : ''}`} aria-label={t(state.camera ? 'Stop camera' : 'Enable camera')} title={t(state.camera ? 'Stop camera' : 'Enable camera')} aria-pressed={state.camera} disabled={!connected || !state.canUseCamera || state.changingMedia} onClick={() => void client.media('camera', !state.camera)}>{state.camera ? <Video size={22} aria-hidden="true" /> : <VideoOff size={22} aria-hidden="true" />}</button>
       <ScreenShareControl key={state.community ?? state.call} state={state} client={client} audio={screenAudio} changeAudio={changeScreenAudio} />
       {!connected && !['Joining', 'Leaving', 'Access updating', 'Leave not confirmed'].includes(state.status) && <button className="secondary-button" onClick={() => void client.reconnect()}>{t("Reconnect voice")}</button>}
@@ -139,5 +141,5 @@ export function VoiceDock() {
 export function PersistentVoiceVideo() {
   const client = useVoiceClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
-  return <VoiceVideoPanel key={`${state.community ?? state.call ?? ''}:${state.status === 'Connected'}`} state={state} stop={video => void client.media(video.source, false)} receive={(id, enabled) => client.receiveVideo(id, enabled)} />;
+  return <VoiceVideoPanel key={`${state.community ?? state.call ?? ''}:${state.status === 'Connected'}`} state={state} client={client} />;
 }

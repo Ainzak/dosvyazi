@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { workspaceLink } from './workspace-navigation';
+import { workspaceLink, clickJoinVoice, viewVoiceChannel } from './workspace-navigation';
 
 for (const fallback of [false, true]) test(`voice settings dismiss across main content and stopped bubbling (${fallback ? 'fallback' : 'native'})`, async ({ page }, info) => {
   if (fallback) await page.addInitScript(() => { Object.defineProperty(HTMLElement.prototype, 'showPopover', { value: undefined, configurable: true }); });
@@ -13,8 +13,8 @@ for (const fallback of [false, true]) test(`voice settings dismiss across main c
   await page.getByLabel('Community name', { exact: true }).fill('Dismiss crew');
   await page.getByRole('button', { name: 'Create community', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Dismiss crew', exact: true })).toBeVisible();
-  await workspaceLink(page, 'Voice room');
-  await page.getByRole('button', { name: 'Join voice', exact: true }).click();
+  await viewVoiceChannel(page);
+  await clickJoinVoice(page);
   const dock = page.getByRole('region', { name: 'Voice controls', exact: true });
   await expect(dock).toContainText('Connected · Muted', { timeout: 20_000 });
   await workspaceLink(page, 'general');

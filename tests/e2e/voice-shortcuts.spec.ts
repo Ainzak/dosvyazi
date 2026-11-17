@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { changeLanguage, workspaceLink } from './workspace-navigation';
+import { changeLanguage, workspaceLink, clickJoinVoice, viewVoiceChannel } from './workspace-navigation';
 import { matchesShortcut, plainShortcut, sameShortcut, savedShortcuts, saveShortcuts, shortcutFromEvent, shortcutLabel, validShortcut } from '../../apps/web/src/features/voice/voiceShortcuts';
 
 test('voice shortcut storage migrates old keys and rejects corrupt or colliding saved data', () => {
@@ -49,8 +49,8 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   await page.getByLabel('Community name', { exact: true }).fill('Shortcut crew');
   await page.getByRole('button', { name: 'Create community', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Shortcut crew', exact: true })).toBeVisible();
-  await workspaceLink(page, 'Voice room');
-  await page.getByRole('button', { name: 'Join voice', exact: true }).click();
+  await viewVoiceChannel(page);
+  await clickJoinVoice(page);
   const dock = page.getByRole('region', { name: /^(Voice controls|Управление голосом)$/ });
   await expect(dock).toContainText('Connected · Muted', { timeout: 20_000 });
   const panel = page.locator('#voice-settings'), toggle = dock.getByRole('button', { name: 'Audio and sharing settings', exact: true });
@@ -64,18 +64,18 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   await mute.click(); await mute.press('Shift+KeyM'); await expect(mute).toHaveValue('Shift + M');
   await panel.getByRole('button', { name: 'Close settings', exact: true }).click();
   await dock.getByRole('link').focus(); await page.keyboard.press('Shift+KeyM');
-  await expect(dock.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
+  await expect(dock.page().getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
   await page.evaluate(() => {
     for (const flags of [{ repeat: true }, { isComposing: true }]) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'Ь', shiftKey: true, bubbles: true, ...flags }));
   });
-  await expect(dock.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
-  await page.keyboard.press('Shift+KeyM'); await expect(dock.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
+  await expect(dock.page().getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
+  await page.keyboard.press('Shift+KeyM'); await expect(dock.page().getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
   await workspaceLink(page, 'general');
   const draft = page.getByLabel('Message', { exact: true }); await draft.fill('Keep my text'); await draft.press('Shift+KeyM');
   await expect(dock).toContainText('Connected · Muted');
-  await dock.getByRole('button', { name: 'Deafen', exact: true }).click();
+  await dock.page().getByRole('button', { name: 'Deafen', exact: true }).click();
   await dock.getByRole('link').focus(); await page.keyboard.press('Shift+KeyM'); await expect(dock).toContainText('Deafened');
-  await dock.getByRole('button', { name: 'Undeafen', exact: true }).click(); await expect(dock).toContainText('Connected · Muted');
+  await dock.page().getByRole('button', { name: 'Undeafen', exact: true }).click(); await expect(dock).toContainText('Connected · Muted');
   await toggle.click();
   await panel.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check();
   await expect(panel.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled();
@@ -83,12 +83,12 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   const hold = dock.getByRole('button', { name: 'Hold to talk', exact: true });
   await hold.focus(); await page.keyboard.press('Shift+KeyM'); await expect(hold).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.down('Shift'); await page.keyboard.down('KeyV');
-  await expect(dock.getByRole('button', { name: 'Mute microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.page().getByRole('button', { name: 'Mute microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.up('Shift'); await expect(hold).toHaveAttribute('aria-pressed', 'false'); await page.keyboard.up('KeyV');
   await hold.focus();
   // The physical V key works with the Russian character too.
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', key: 'М', shiftKey: true, bubbles: true })));
-  await expect(dock.getByRole('button', { name: 'Mute microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.page().getByRole('button', { name: 'Mute microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await draft.focus(); await expect(hold).toHaveAttribute('aria-pressed', 'false');
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', key: 'М', bubbles: true })));
   await toggle.click(); await panel.getByRole('button', { name: 'Clear push-to-talk shortcut', exact: true }).click(); await expect(talk).toHaveValue('Not assigned');
@@ -104,7 +104,7 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   await page.getByRole('button', { name: 'Закрыть настройки', exact: true }).click();
   await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
   await page.reload(); await changeLanguage(page, 'en');
-  await workspaceLink(page, 'Voice room'); await page.getByRole('button', { name: 'Join voice', exact: true }).click();
+  await viewVoiceChannel(page); await clickJoinVoice(page);
   await expect(dock).toContainText('Connected · Muted'); await toggle.click();
   await expect(talk).toHaveValue('Shift + V'); await expect(mute).toHaveValue('Shift + M');
   await expect(panel.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeChecked();

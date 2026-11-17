@@ -18,6 +18,7 @@ async function create(page: Page) {
 async function join(browser: Browser, owner: Page, code: string) {
   const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: owner.viewportSize()!, permissions: ['microphone'] }); const page = await context.newPage();
   await register(page, 'Moderation member'); await page.goto('/communities'); await page.getByLabel('Invitation code', { exact: true }).fill(code); await page.getByRole('button', { name: 'Join community', exact: true }).click();
+  await expect(page).toHaveURL(/\/communities\/[a-f0-9-]+$/);
   await workspaceLink(page, 'general'); await expect(page.getByRole('heading', { name: '#general' })).toBeVisible(); return { context, page };
 }
 async function headers(page: Page) { const csrf = await (await page.request.get('/api/v1/account/csrf')).json() as { requestToken: string }; return { 'X-CSRF-TOKEN': csrf.requestToken }; }
@@ -108,7 +109,7 @@ test('delegated access management preserves stale drafts and rejects changing it
     const member = await (await peer.page.request.get('/api/v1/account/me')).json() as { id: string }; const role = crypto.randomUUID();
     policy.roles.push({ id: role, name: 'Manager', grants: 6147 | 32 | 64 | 128, rank: 50 }); policy.members.push({ userId: member.id, roleIds: [role] });
     expect((await page.request.put(root + '/access', { headers: await headers(page), data: { clientRequestId: crypto.randomUUID(), policy } })).status()).toBe(200);
-    await communityOverview(peer.page); await expect(peer.page.getByRole('button', { name: 'Manage access', exact: true })).toBeVisible({ timeout: 12000 }); await communityOverview(peer.page); await peer.page.getByRole('button', { name: 'Manage access', exact: true }).click();
+    await communityOverview(peer.page); await expect(peer.page.getByRole('button', { name: 'Manage roles and access', exact: true })).toBeVisible({ timeout: 12000 }); await communityOverview(peer.page); await peer.page.getByRole('button', { name: 'Manage roles and access', exact: true }).click();
     await peer.page.getByLabel('Selected role', { exact: true }).selectOption({ label: 'Manager' }); await peer.page.getByLabel('Role rank', { exact: true }).fill('49'); await peer.page.getByRole('button', { name: 'Save access', exact: true }).click();
     await expect(peer.page.getByRole('alert')).toContainText('equal/higher-ranked'); await expect(peer.page.getByLabel('Role rank', { exact: true })).toHaveValue('49');
     await peer.page.getByRole('button', { name: 'Reload access', exact: true }).click();

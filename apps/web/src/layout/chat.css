@@ -1,0 +1,58 @@
+/* Discord-style chat: grouped messages, hover-only tools, header icons and a left "+" in the composer. */
+.message-list > .message-row { position: relative; gap: 16px; padding: 4px 16px 4px 12px; margin-top: 16px; border-radius: 0; }
+.message-list > .message-row.is-grouped { margin-top: 0; padding-top: 1px; padding-bottom: 1px; }
+.message-list > .message-row:first-child { margin-top: 4px; }
+.message-row:hover, .message-row:focus-within { background: color-mix(in srgb, var(--dv-ink) 45%, transparent); }
+.message-row .message-meta strong { font-size: 15px; font-weight: 600; }
+.message-row .message-body > p { margin-top: 2px; font-size: 15.5px; line-height: 1.375; }
+.message-avatar-spacer { flex: 0 0 40px; width: 40px; height: 22px; line-height: 22px; color: var(--dv-muted); font-size: 10.5px; white-space: nowrap; display: flex; justify-content: flex-end; opacity: 0; user-select: none; }
+.message-row.is-grouped:hover .message-avatar-spacer, .message-row.is-grouped:focus-within .message-avatar-spacer { opacity: 1; }
+.message-body:has(.message-action-menu) { padding-right: 0; }
+
+/* Hover toolbar: react, reply and more sit together at the top-right of the row. */
+.message-hover-tools, .message-reactions .emoji-picker:has(.reaction-trigger), .message-action-menu > summary { position: absolute; z-index: 3; top: -16px; opacity: 0; transition: opacity .1s; }
+.message-row:hover .message-hover-tools, .message-row:focus-within .message-hover-tools,
+.message-row:hover .message-reactions .emoji-picker:has(.reaction-trigger), .message-row:focus-within .message-reactions .emoji-picker:has(.reaction-trigger),
+.message-row:hover .message-action-menu > summary, .message-row:focus-within .message-action-menu > summary,
+.message-action-menu[open] > summary, .message-reactions .emoji-picker:has([aria-expanded=true]) { opacity: 1; }
+.message-action-menu > summary { right: 16px; width: 34px; min-height: 32px; height: 32px; border: 1px solid var(--dv-line); border-radius: 0 6px 6px 0; background: var(--dv-sidebar); }
+.message-hover-tools { right: 50px; display: flex; }
+.message-hover-tools .icon-button { width: 34px; height: 32px; min-height: 32px; flex: 0 0 34px; padding: 6px; border: 1px solid var(--dv-line); border-left: 0; border-right: 0; border-radius: 0; background: var(--dv-sidebar); }
+.message-reactions .emoji-picker:has(.reaction-trigger) { right: 84px; }
+.message-reactions .reaction-trigger { width: 34px; min-width: 34px; height: 32px; min-height: 32px; padding: 6px; border: 1px solid var(--dv-line); border-right: 0; border-radius: 6px 0 0 6px; background: var(--dv-sidebar); }
+.message-row:not(:has(.message-hover-tools)) .message-reactions .emoji-picker:has(.reaction-trigger) { right: 50px; }
+.message-reactions .emoji-menu { right: 0; left: auto; top: calc(100% + 4px); }
+.message-hover-tools .icon-button:hover, .message-reactions .reaction-trigger:hover, .message-action-menu > summary:hover { color: var(--dv-text); background: var(--dv-raised); }
+
+/* Reactions only take space once someone has reacted. */
+.message-reactions { margin: 4px 0 0; gap: 4px; }
+.message-reactions:not(:has(> button)):not(:has([role=alert])) { margin: 0; }
+.message-reactions > button { min-width: 0; min-height: 26px; padding: 2px 8px; border-radius: 8px; font-size: 14px; }
+.message-reactions > button[aria-pressed=true] { border-color: var(--dv-accent); background: var(--dv-accent-surface); }
+.message-action-options { position: relative; z-index: 4; }
+
+/* Header icons replace the in-chat threads link and notification disclosure. */
+.channel-conversation-tools .icon-button { display: inline-grid; place-items: center; }
+.conversation-notifications.is-compact, .conversation-notifications.is-compact[open] { position: relative; margin: 0; padding: 0; max-height: none; overflow: visible; }
+.conversation-notifications.is-compact > summary { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; padding: 8px; border-radius: 8px; list-style: none; color: var(--dv-muted); cursor: pointer; }
+.conversation-notifications.is-compact > summary::-webkit-details-marker { display: none; }
+.conversation-notifications.is-compact > summary:hover, .conversation-notifications.is-compact[open] > summary { background: var(--dv-raised); color: var(--dv-text); }
+.conversation-notifications.is-compact[open] > .conversation-notification-panel { position: absolute; z-index: 40; right: 0; top: calc(100% + 6px); width: min(320px, 90vw); padding: 12px; background: var(--dv-ink); border: 1px solid var(--dv-line); border-radius: 8px; box-shadow: 0 8px 24px #0008; display: grid; gap: 8px; }
+
+/* Composer: attachments on the left like Discord's "+", quieter send button. */
+.composer-inline-tools { display: contents; }
+.composer-input-row { align-items: center; padding: 4px 8px; border-radius: 8px; }
+.message-composer .composer-input-row .composer-tools { order: -1; }
+.message-composer .composer-input-row textarea { min-height: 40px; height: 40px; padding: 9px 4px; }
+.message-composer .composer-input-row .composer-send { color: var(--dv-muted); background: transparent; }
+.message-composer .composer-input-row .composer-send:not(:disabled) { color: var(--dv-accent); }
+
+@media (pointer: coarse), (max-width: 760px) {
+  /* No hover on touch: tapping a message focuses it and shows its tools. */
+  .message-action-menu > summary { top: 0; border-radius: 6px; }
+  .message-row:focus { outline: none; }
+  .message-hover-tools, .message-reactions .emoji-picker:has(.reaction-trigger) { top: 0; }
+  .message-list > .message-row { gap: 10px; padding: 4px 8px; }
+  .message-avatar-spacer { flex-basis: 32px; width: 32px; }
+}
+.workspace-topbar { position: relative; z-index: 30; }

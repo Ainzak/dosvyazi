@@ -1,4 +1,4 @@
-import { communityOverview, confirmPendingAction, workspaceLink, openWorkspaceNavigation, closeWorkspaceNavigation } from './workspace-navigation';
+import { communityOverview, confirmPendingAction, workspaceLink, closeWorkspaceNavigation, communityMenu } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 
@@ -18,7 +18,7 @@ async function create(page: Page, name = 'Weekend crew') {
   return page.url();
 }
 async function invite(page: Page) {
-  await communityOverview(page); await openWorkspaceNavigation(page);
+  await communityOverview(page); await communityMenu(page);
   await page.getByRole('button', { name: 'Invite people', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite people', exact: true });
   await dialog.getByRole('button', { name: 'Create invitation', exact: true }).click();
@@ -107,7 +107,7 @@ test('ban clears a cached channel, lifting requires rejoin, leave and revocation
     await expect(member.getByRole('heading', { name: 'No communities yet.' })).toBeVisible();
     await member.goto(channelUrl);
     await expect(member.getByRole('heading', { name: 'Community unavailable.' })).toBeVisible();
-    await openWorkspaceNavigation(page); await page.getByRole('button', { name: 'Invite people', exact: true }).click();
+    await communityMenu(page); await page.getByRole('button', { name: 'Invite people', exact: true }).click();
     const invitations = page.getByRole('dialog', { name: 'Invite people', exact: true });
     await invitations.getByRole('button', { name: /^Revoke invitation/ }).click();
     await expect(invitations.getByRole('button', { name: /^Revoke invitation/ })).toHaveCount(0);

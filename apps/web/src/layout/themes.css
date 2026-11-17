@@ -1,0 +1,12 @@
+/* Graphite: neutral greys like Discord's dark theme, a blue accent and green speaking/connected states. */
+:root[data-theme="graphite"] {
+  --dv-ink: #1b1b1c; --dv-sidebar: #222223; --dv-canvas: #2a2a2b; --dv-raised: #363637; --dv-line: #3d3d3f;
+  --dv-text: #ececed; --dv-muted: #a9a9ad; --dv-accent: #8ab4f8; --dv-accent-surface: #2b3850;
+  --dv-danger: #ff9b9b; --dv-danger-surface: #4a2a2c; --dv-warning: #e9c47f; --dv-warning-surface: #3e3627;
+  --dv-speaking: #3fbf6a;
+}
+:root { --dv-speaking: var(--dv-accent); }
+.voice-channel-members li.is-speaking .workspace-avatar { box-shadow: 0 0 0 2px var(--dv-speaking); }
+:root[data-theme="graphite"] .voice-dock-heading, :root[data-theme="graphite"] .voice-dock-heading a { color: var(--dv-speaking); }
+:root[data-theme="graphite"] .community-rail .rail-home { color: #0f1a2c; }
+.theme-switcher { margin-bottom: 16px; }
