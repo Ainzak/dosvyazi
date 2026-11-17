@@ -1,0 +1,40 @@
+/* Discord-style call view: participant tiles, LIVE streams, hover video controls and a corner mini-player. */
+.voice-room-page .voice-participants { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
+.voice-room-page .voice-participants li { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 150px; aspect-ratio: 16 / 9; padding: 12px; border: 0; border-radius: 8px; background: var(--dv-ink); }
+.voice-room-page .voice-participants li.is-speaking { border: 0; box-shadow: inset 0 0 0 2px var(--dv-speaking); }
+.voice-room-page .voice-participant-avatar { width: 72px; height: 72px; font-size: 22px; }
+.voice-room-page .voice-participants li.is-speaking .voice-participant-avatar { box-shadow: 0 0 0 3px var(--dv-speaking); }
+.voice-room-page .voice-participant-info { position: absolute; left: 8px; bottom: 8px; right: 8px; flex: none; display: flex; align-items: center; gap: 6px; }
+.voice-room-page .voice-participant-name { padding: 2px 8px; border-radius: 4px; background: #000a; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-room-page .voice-speaking-state { padding: 2px 6px; border-radius: 4px; background: #000a; font-size: 12px; }
+.voice-room-page .voice-participants li > button:not(.voice-watch-stream) { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .1s; }
+.voice-room-page .voice-participants li:hover > button, .voice-room-page .voice-participants li:focus-within > button { opacity: 1; }
+.voice-live-badge { display: inline-block; padding: 1px 5px; border-radius: 4px; background: #d83c3e; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .03em; line-height: 16px; flex-shrink: 0; }
+.voice-room-page .voice-participants li > .voice-live-badge { position: absolute; top: 8px; left: 8px; }
+.voice-room-page .voice-watch-stream { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: auto; min-width: 0; margin: 0; padding: 8px 14px; box-shadow: 0 4px 16px #0008; }
+.voice-person-menu { position: absolute; top: 8px; right: 8px; }
+.voice-room-page .voice-participants li:has(> button:not(.voice-watch-stream)) .voice-person-menu { right: 96px; }
+.voice-person-menu > summary { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; list-style: none; cursor: pointer; color: var(--dv-text); background: #000a; opacity: 0; }
+.voice-person-menu > summary::-webkit-details-marker { display: none; }
+.voice-participants li:hover .voice-person-menu > summary, .voice-participants li:focus-within .voice-person-menu > summary, .voice-person-menu[open] > summary { opacity: 1; }
+.voice-person-menu[open] { z-index: 5; }
+.voice-person-panel { display: grid; gap: 10px; position: absolute; right: 0; top: 40px; width: 240px; padding: 12px; background: var(--dv-sidebar); border: 1px solid var(--dv-line); border-radius: 8px; font-size: 13px; text-align: left; }
+.voice-person-panel > label { display: grid; gap: 6px; }
+.voice-person-panel > label.voice-person-mute { display: flex; align-items: center; gap: 8px; }
+.voice-person-menu input[type=range] { width: 100%; accent-color: var(--dv-accent); }
+
+/* Streams and cameras: controls appear on hover, like Discord's stream overlay. */
+.voice-video-tile { position: relative; overflow: hidden; border-radius: 8px; background: #000; }
+.voice-video-tile figcaption { position: absolute; z-index: 2; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px; background: linear-gradient(#000c, transparent); opacity: 0; transition: opacity .15s; }
+.voice-video-tile:hover figcaption, .voice-video-tile:focus-within figcaption, .voice-video-tile.is-fullscreen figcaption { opacity: 1; }
+.voice-video-tile figcaption .secondary-button { min-height: 32px; padding: 4px 8px; font-size: 12px; background: #0009; border-color: transparent; color: #fff; }
+.stream-volume { display: inline-flex; align-items: center; }
+.stream-volume input { width: 96px; accent-color: var(--dv-accent); }
+.voice-video-tile .voice-screen-audio-state, .voice-video-tile .voice-receive-toggle { position: relative; background: var(--dv-ink); margin: 0; }
+@media (pointer: coarse) { .voice-video-tile figcaption { opacity: 1; position: static; background: var(--dv-ink); } }
+
+/* Watching away from the call page: a small corner player that keeps voice and video going. */
+@media (min-width: 761px) { .main-shell > .voice-video-viewer.is-mini-player { position: fixed; z-index: 35; right: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); max-height: min(60dvh, 420px); padding: 8px; border: 1px solid var(--dv-line); border-radius: 10px; box-shadow: 0 10px 30px #0009; } }
+.voice-video-viewer.is-mini-player .voice-viewer-heading h2 { font-size: 14px; }
+.voice-video-viewer.is-mini-player .voice-viewer-heading p:not(:has(a)) { display: none; }
+.voice-video-viewer.is-mini-player .voice-videos { grid-template-columns: minmax(0, 1fr); }

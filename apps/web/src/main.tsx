@@ -16,6 +16,7 @@ import './layout/threads.css';
 import './layout/forums.css';
 import './layout/sidebar.css';
 import './layout/chat.css';
+import './layout/call.css';
 import './layout/themes.css';
 import { applyTheme, storedTheme } from './layout/theme';
 

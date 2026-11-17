@@ -132,3 +132,70 @@ test('chat groups follow-up messages, keeps quick reply on the message and tools
   await expect(header.getByLabel('Notify me about', { exact: true })).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('chat-grouping.png') });
 });
+
+async function syntheticScreenWithSound(page: Page) {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }); const context = canvas.getContext('2d')!;
+      const draw = () => { context.fillStyle = '#327b62'; context.fillRect(0, 0, 640, 360); requestAnimationFrame(draw); }; draw();
+      const stream = canvas.captureStream(15);
+      const audio = new AudioContext(); const oscillator = audio.createOscillator(); const destination = audio.createMediaStreamDestination();
+      oscillator.connect(destination); oscillator.start(); await audio.resume(); stream.addTrack(destination.stream.getAudioTracks()[0]!);
+      return stream;
+    };
+  });
+}
+
+test('call view shows LIVE streams, deliberate watching, per-stream volume, person volume and a mini-player', async ({ page, browser }, info) => {
+  test.setTimeout(120_000);
+  await register(page, 'Stream viewer');
+  await page.goto('/communities');
+  await page.getByLabel('Community name', { exact: true }).fill('Stream habits');
+  await page.getByRole('button', { name: 'Create community', exact: true }).click();
+  const code = await createInvitation(page);
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()!, permissions: ['microphone'] });
+  try {
+    const streamer = await context.newPage(); await syntheticScreenWithSound(streamer);
+    await register(streamer, 'Stream host'); await streamer.goto('/communities');
+    await streamer.getByLabel('Invitation code', { exact: true }).fill(code);
+    await streamer.getByRole('button', { name: 'Join community', exact: true }).click();
+    await expect(streamer.getByRole('heading', { name: 'Stream habits', exact: true })).toBeVisible();
+    await workspaceLink(streamer, 'Voice room');
+    await expect(dock(streamer)).toContainText('Connected', { timeout: 20_000 });
+    await streamer.getByRole('button', { name: 'Share screen', exact: true }).click();
+    const share = streamer.getByRole('dialog', { name: 'Share your screen', exact: true });
+    await share.getByRole('checkbox', { name: 'Include screen audio when available', exact: true }).setChecked(true);
+    await share.getByRole('button', { name: 'Choose source', exact: true }).click();
+
+    await workspaceLink(page, 'Voice room');
+    await expect(dock(page)).toContainText('Connected', { timeout: 20_000 });
+    const host = page.locator('.voice-participants li').filter({ hasText: 'Stream host' });
+    await expect(host.getByText('LIVE', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await openWorkspaceNavigation(page);
+    await expect(inRoom(page).getByRole('listitem').filter({ hasText: 'Stream host' }).getByText('LIVE', { exact: true })).toBeVisible();
+    await closeWorkspaceNavigation(page);
+    // Nothing plays until the viewer chooses to watch.
+    await expect(page.locator('.voice-video-tile')).toHaveCount(0);
+    await host.getByRole('button', { name: 'Watch stream', exact: true }).click();
+    await expect(page.locator('.voice-video-tile video')).toHaveCount(1, { timeout: 15_000 });
+    const slider = page.getByRole('slider', { name: 'Stream host stream volume', exact: true });
+    await slider.fill('30');
+    await expect.poll(() => page.locator('audio').evaluateAll(elements => elements.map(element => Math.round((element as HTMLAudioElement).volume * 100)))).toContain(30);
+    // Per-person volume lives in the person's tile menu and is local to this viewer.
+    await host.hover(); await host.locator('.voice-person-menu > summary').click();
+    await expect(host.getByRole('slider', { name: 'Volume for Stream host', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: info.outputPath('call-view.png') });
+    // Leaving the call page keeps watching in a corner mini-player.
+    await workspaceLink(page, 'general');
+    const viewer = page.getByRole('region', { name: 'Shared video', exact: true });
+    await expect(viewer).toHaveClass(/is-mini-player/);
+    // Desktop floats it in a corner; phones keep it in the page so the voice bar stays reachable.
+    expect(await viewer.evaluate(element => getComputedStyle(element).position)).toBe(info.project.name === 'mobile' ? 'static' : 'fixed');
+    await expect(viewer.locator('video')).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath('mini-player.png') });
+    await viewer.getByRole('link', { name: 'Back to call', exact: true }).click();
+    await expect(page).toHaveURL(/\/voice$/);
+    await expect(viewer).not.toHaveClass(/is-mini-player/);
+  } finally { await context.close(); }
+});

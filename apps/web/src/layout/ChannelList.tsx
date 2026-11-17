@@ -51,9 +51,9 @@ export function ChannelList({ community, user }: { community: CommunityDetails; 
     // Live SFU state for your own room; active-lease names for every other room you can see.
     if (here && voice.status === 'Connected' && voice.participants.length > 0) return orderedVoiceMembers(voice.participants).map(member => {
       const own = member.identity === voice.identity;
-      return { key: member.identity, name: member.displayName, speaking: voice.speakers.includes(member.identity), muted: own ? voice.muted : voice.microphones[member.identity] === 'muted', deafened: own && voice.deafened };
+      return { key: member.identity, name: member.displayName, speaking: voice.speakers.includes(member.identity), muted: own ? voice.muted : voice.microphones[member.identity] === 'muted', deafened: own && voice.deafened, live: voice.videos.some(video => video.identity === member.identity && video.source === 'screen') };
     });
-    return (item.members ?? []).map(member => ({ key: member.userId, name: member.displayName, speaking: false, muted: false, deafened: false }));
+    return (item.members ?? []).map(member => ({ key: member.userId, name: member.displayName, speaking: false, muted: false, deafened: false, live: false }));
   };
   return <nav className="workspace-links channel-nav" aria-label={t('Community channels')}>
     {groups(community).map(group => {
@@ -80,7 +80,7 @@ export function ChannelList({ community, user }: { community: CommunityDetails; 
                 {list.length === 0 && Number(item.participants) > 0 && <small aria-hidden="true" title={t('Active voice sessions: {value}', { value: item.participants })}>{item.participants}</small>}</NavLink>
               {list.length > 0 && <ul className="voice-channel-members" aria-label={t('In {value}', { value: voiceName(item) })}>
                 {list.map(person => <li key={person.key} className={person.speaking ? 'is-speaking' : undefined}>
-                  <span className="workspace-avatar" aria-hidden="true">{initials(person.name)}</span><span className="voice-member-name">{person.name}</span>
+                  <span className="workspace-avatar" aria-hidden="true">{initials(person.name)}</span><span className="voice-member-name">{person.name}</span>{person.live && <span className="voice-live-badge">{t('LIVE')}</span>}
                   {person.speaking && <span className="sr-only">{t('Speaking')}</span>}
                   {person.deafened ? <HeadphoneOff size={14} aria-label={t('Deafened')} /> : person.muted ? <MicOff size={14} aria-label={t('Microphone muted')} /> : null}</li>)}
               </ul>}

@@ -31,6 +31,8 @@ export type VoiceSnapshot = {
   screenContent: ScreenContent; changingScreenContent: boolean; screenContentError: string | null;
   receiving: 'all' | 'screen' | 'none'; connection: ConnectionStats; receivingError: string | null;
   participantAudio: Record<string, { volume: number; muted: boolean }>;
+  /** Viewer-side volume per remote screen share (track id), 0–100. */
+  screenVolumes: Record<string, number>;
   pushToTalk: boolean; pttHeld: boolean; shortcuts: VoiceShortcuts;
 };
 export type VoiceVideo = { id: string; identity: string; local: boolean; source: 'camera' | 'screen'; track: LocalVideoTrack | RemoteVideoTrack | undefined; receiving: boolean; audio: 'shared' | 'paused' | 'none'; audioMuted: boolean };
@@ -73,7 +75,7 @@ const initial = (): VoiceSnapshot => ({ call: null, conversation: null, communit
   canShareScreen: false, canUseCamera: false, camera: false, sharing: false, changingMedia: false, cameraDevice: 'default', mediaError: null, videos: [], viewingVideo: false,
   quality: savedMediaQuality(), changingQuality: null, qualityError: null,
   screenContent: savedScreenContent(), changingScreenContent: false, screenContentError: null,
-  receiving: savedReceiving(), connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, ...savedPtt(), pttHeld: false, shortcuts: savedShortcuts() });
+  receiving: savedReceiving(), connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, ...savedPtt(), pttHeld: false, shortcuts: savedShortcuts() });
 
 export class VoiceClient {
   private value = initial();
@@ -144,7 +146,7 @@ export class VoiceClient {
     this.pttIntent++; this.ptt?.dispose(); this.ptt = undefined; this.pttOpening = false; this.pttKeyboardHeld = false;
     this.enhancedIntent++; this.enhanced?.dispose(); this.enhanced = undefined;
     clearInterval(this.statsTimer); this.statsTimer = undefined; this.blockedVideo.clear(); this.mutedScreenShares.clear();
-    this.update({ connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, pttHeld: false });
+    this.update({ connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, pttHeld: false });
     for (const track of this.qualityCapture) track.stop(); this.qualityCapture.clear();
     this.noiseEpoch++;
     for (const track of this.noiseCapture) track.stop(); this.noiseCapture.clear();
@@ -378,7 +380,8 @@ export class VoiceClient {
     for (const { element, participant, source } of this.audio.values()) {
       const level = source === Track.Source.Microphone ? this.value.participantAudio[participant.identity] : undefined;
       const screen = participant.getTrackPublication(Track.Source.ScreenShare);
-      element.volume = this.value.volume * (level?.volume ?? 100) / 10000;
+      const streamLevel = source === Track.Source.ScreenShareAudio && screen ? this.value.screenVolumes[screen.trackSid] ?? 100 : 100;
+      element.volume = this.value.volume * (level?.volume ?? 100) * streamLevel / 1000000;
       element.muted = this.value.deafened || level?.muted === true || (source === Track.Source.ScreenShareAudio &&
         (!this.wantsScreenAudio(participant) || (screen !== undefined && this.mutedScreenShares.has(screen.trackSid))));
     }
@@ -880,6 +883,12 @@ export class VoiceClient {
     if (this.value.viewingVideo === viewingVideo) return;
     this.update({ viewingVideo });
     if (this.room) this.applyReceiving(this.room);
+  }
+  /** Sets how loud a remote screen share's sound plays for this viewer only. */
+  screenVolume(id: string, volume: number) {
+    if (!Number.isFinite(volume) || !this.value.videos.some(video => video.id === id && !video.local && video.source === 'screen')) return;
+    this.update({ screenVolumes: { ...this.value.screenVolumes, [id]: Math.max(0, Math.min(100, Math.round(volume))) } });
+    this.applyPlayback();
   }
   muteScreenAudio(id: string, muted: boolean) {
     const room = this.room;

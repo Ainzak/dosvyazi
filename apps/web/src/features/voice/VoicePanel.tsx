@@ -2,7 +2,7 @@ import { useI18n } from '../../i18n/LocaleContext';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Headphones, HeadphoneOff, Mic, MicOff, Phone, SlidersHorizontal, Video, VideoOff, Volume2 } from 'lucide-react';
+import { Ellipsis, Headphones, HeadphoneOff, Mic, MicOff, Phone, SlidersHorizontal, Video, VideoOff, Volume2 } from 'lucide-react';
 import { disconnectVoice, getVoice, voiceHref } from '../../api/voice';
 import { communityKeys } from '../../api/communities';
 import { useVoiceClient } from './VoiceContext';
@@ -40,7 +40,15 @@ export function VoicePanel({ community, name, user, canView = true, focused = fa
           const muted = own ? voice.muted : connected && voice.microphones[member.identity] === 'muted';
           const enabled = own || (connected && voice.microphones[member.identity] === 'enabled');
           const microphoneLabel = muted ? t('Microphone muted') : speaking ? t('Speaking') : enabled ? t('Not speaking') : t('Microphone status unavailable');
-          return <li key={member.identity} className={speaking ? 'is-speaking' : ''}><span className="voice-participant-avatar" aria-hidden="true">{Array.from(member.displayName.trim()).slice(0, 2).join('').toLocaleUpperCase()}</span><span className="voice-participant-info"><span className="voice-participant-name">{member.displayName}{own ? t(' · You') : ''}</span><span className="voice-speaking-state" aria-label={microphoneLabel}>{muted ? <MicOff size={16} aria-hidden="true" /> : enabled ? <Mic size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}{microphoneLabel}</span>{own && !voice.canSpeak && <small>{t('Listen only')}</small>}</span>{own ? <button className="secondary-button" disabled={voice.status === 'Joining' || voice.status === 'Leaving'} onClick={() => void client.leave()}>{t('Leave channel')}</button> : query.data.canModerate && <button className="secondary-button" disabled={remove.isPending} aria-label={t("Disconnect {value}", { value: member.displayName })} onClick={() => remove.mutate(member.identity)}>{t("Disconnect")}</button>}</li>;
+          const live = connected && voice.videos.some(video => video.identity === member.identity && video.source === 'screen');
+          const level = voice.participantAudio[member.identity] ?? { volume: 100, muted: false };
+          return <li key={member.identity} className={speaking ? 'is-speaking' : ''}><span className="voice-participant-avatar" aria-hidden="true">{Array.from(member.displayName.trim()).slice(0, 2).join('').toLocaleUpperCase()}</span><span className="voice-participant-info"><span className="voice-participant-name">{member.displayName}{own ? t(' · You') : ''}</span><span className="voice-speaking-state" aria-label={microphoneLabel}>{muted ? <MicOff size={16} aria-hidden="true" /> : enabled ? <Mic size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}{microphoneLabel}</span>{own && !voice.canSpeak && <small>{t('Listen only')}</small>}</span>
+            {live && <span className="voice-live-badge">{t('LIVE')}</span>}
+            {live && !own && !voice.viewingVideo && <button type="button" className="primary-button voice-watch-stream" onClick={() => client.viewVideo(true)}>{t('Watch stream')}</button>}
+            {connected && !own && <details className="voice-person-menu"><summary aria-label={t('Options for {name}', { name: member.displayName })} title={t('Options for {name}', { name: member.displayName })}><Ellipsis size={16} aria-hidden="true" /></summary><div className="voice-person-panel">
+              <label>{t('Volume for {name}', { name: member.displayName })} <output>{level.volume}%</output><input type="range" min="0" max="100" step="1" value={level.volume} aria-label={t('Volume for {name}', { name: member.displayName })} onChange={event => client.participantLevel(member.identity, Number(event.target.value), level.muted)} /></label>
+              <label className="voice-person-mute"><input type="checkbox" checked={level.muted} onChange={event => client.participantLevel(member.identity, level.volume, event.target.checked)} />{t('Mute {name} for me', { name: member.displayName })}</label></div></details>}
+            {own ? <button className="secondary-button" disabled={voice.status === 'Joining' || voice.status === 'Leaving'} onClick={() => void client.leave()}>{t('Leave channel')}</button> : query.data.canModerate && <button className="secondary-button" disabled={remove.isPending} aria-label={t("Disconnect {value}", { value: member.displayName })} onClick={() => remove.mutate(member.identity)}>{t("Disconnect")}</button>}</li>;
         })}</ul></>}
     {remove.isError && <p role="alert">{t(remove.error.message)}</p>}
     {!voice.community && !voice.call && <MicrophoneCheck key={`${user}:${community}`} input={voice.input} choose={id => client.inputPreference(id)} />}
