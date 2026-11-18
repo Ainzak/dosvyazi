@@ -8,7 +8,7 @@ import { captureScreen } from './screenCapture';
 import type { MediaQuality, QualitySource, ScreenContent, ScreenQuality } from './mediaQuality';
 import { ConnectionCounter, emptyConnectionStats } from './connectionStats';
 import type { ConnectionStats } from './connectionStats';
-import { GatedMicrophone, PttMicrophone } from './PttMicrophone';
+import { GatedMicrophone, PttMicrophone, peakDb } from './PttMicrophone';
 import { enhancedNoiseSupported } from './enhancedNoise';
 import { defaultShortcuts, matchesShortcut, plainShortcut, sameShortcut, savedShortcuts, saveShortcuts, shortcutEditing, validShortcut } from './voiceShortcuts';
 import type { VoiceShortcut, VoiceShortcuts } from './voiceShortcuts';
@@ -33,6 +33,8 @@ export type VoiceSnapshot = {
   participantAudio: Record<string, { volume: number; muted: boolean }>;
   /** Viewer-side volume per remote screen share (track id), 0–100. */
   screenVolumes: Record<string, number>;
+  /** Outgoing microphone volume in percent (0–300), saved per input device. */
+  inputGain: number;
   pushToTalk: boolean; pttHeld: boolean; shortcuts: VoiceShortcuts;
 };
 export type VoiceVideo = { id: string; identity: string; local: boolean; source: 'camera' | 'screen'; track: LocalVideoTrack | RemoteVideoTrack | undefined; receiving: boolean; audio: 'shared' | 'paused' | 'none'; audioMuted: boolean };
@@ -53,6 +55,10 @@ const savedJoin = () => storedJoin() ?? { joinMuted: false, joinDeafened: false 
 function saveJoin(joinMuted: boolean, joinDeafened: boolean) {
   try { localStorage.setItem('dosvyazi-join-muted', String(joinMuted)); localStorage.setItem('dosvyazi-join-deafened', String(joinDeafened)); } catch { /* The preference still applies for this page. */ }
 }
+function savedInputGain(device: string) {
+  try { const stored = localStorage.getItem(`dosvyazi-input-gain:${device}`); const value = stored === null ? 100 : Number(stored); return Number.isFinite(value) && value >= 0 && value <= 300 ? value : 100; }
+  catch { return 100; }
+}
 function savedVolume() {
   try { const stored = localStorage.getItem('dosvyazi-output-volume'); const n = stored === null ? 100 : Number(stored); return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 100; }
   catch { return 100; }
@@ -68,7 +74,7 @@ function enhancedFailure(error: unknown) {
 }
 const microphoneIsLive = (track: LocalAudioTrack) => track.mediaStreamTrack.readyState === 'live';
 const initial = (): VoiceSnapshot => ({ call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
-  muted: true, deafened: false, ...savedJoin(), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(),
+  muted: true, deafened: false, ...savedJoin(), inputGain: savedInputGain('default'), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(),
   noiseSuppression: savedNoiseSuppression(), noiseSuppressionSupported: navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression === true,
   noiseSuppressionApplied: null, changingNoiseSuppression: false, noiseSuppressionError: null,
   enhancedNoise: savedEnhancedNoise(), enhancedNoiseSupported: enhancedNoiseSupported(), enhancedNoiseApplied: false, enhancedStarting: false, enhancedNoiseError: null,
@@ -145,6 +151,7 @@ export class VoiceClient {
     const old = this.room; this.room = undefined;
     this.pttIntent++; this.ptt?.dispose(); this.ptt = undefined; this.pttOpening = false; this.pttKeyboardHeld = false;
     this.enhancedIntent++; this.enhanced?.dispose(); this.enhanced = undefined;
+    this.releaseLevelTap();
     clearInterval(this.statsTimer); this.statsTimer = undefined; this.blockedVideo.clear(); this.mutedScreenShares.clear();
     this.update({ connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, pttHeld: false });
     for (const track of this.qualityCapture) track.stop(); this.qualityCapture.clear();
@@ -370,7 +377,7 @@ export class VoiceClient {
     this.update({ volume }); this.applyPlayback();
     try { localStorage.setItem('dosvyazi-output-volume', String(volume)); } catch { /* Volume remains usable without browser storage. */ }
   }
-  inputPreference(id: string) { if (!this.room) this.update({ input: id }); }
+  inputPreference(id: string) { if (!this.room) this.update({ input: id, inputGain: savedInputGain(id) }); }
   participantLevel(identity: string, volume: number, muted: boolean) {
     if (!this.room?.remoteParticipants.has(identity) || !Number.isFinite(volume)) return;
     this.update({ participantAudio: { ...this.value.participantAudio, [identity]: { volume: Math.max(0, Math.min(100, volume)), muted } } });
@@ -464,6 +471,7 @@ export class VoiceClient {
           ...(this.value.input === 'default' ? {} : { deviceId: { exact: this.value.input } }),
           ...(this.value.noiseSuppressionSupported ? { noiseSuppression: this.value.enhancedNoise ? false : this.value.noiseSuppression } : {}) }, this.value.enhancedNoise);
         if (!current()) { gate.dispose(); if (this.ptt === gate) this.ptt = undefined; return; }
+        gate.setGain(this.value.inputGain);
         await gate.track.mute();
         if (!current()) { gate.dispose(); if (this.ptt === gate) this.ptt = undefined; return; }
         await room.localParticipant.publishTrack(gate.publicationTrack, { ...qualityPublishOptions('audio', this.value.quality), source: Track.Source.Microphone });
@@ -622,11 +630,12 @@ export class VoiceClient {
       if (this.room === room) { this.update({ muted: true }); this.syncSpeakers(room); }
       return true;
     }
-    if (!this.value.canSpeak || this.value.deafened || !this.value.enhancedNoiseSupported) return false;
+    const enhanced = this.value.enhancedNoise;
+    if (!this.value.canSpeak || this.value.deafened || (enhanced && !this.value.enhancedNoiseSupported)) return false;
     const intent = ++this.enhancedIntent;
-    this.update({ enhancedStarting: true, enhancedNoiseError: null });
+    this.update({ enhancedStarting: enhanced, enhancedNoiseError: null });
     let graph = this.enhanced;
-    const current = () => this.room === room && room.state === 'connected' && this.enhancedIntent === intent && this.value.enhancedNoise && this.value.canSpeak && !this.value.deafened;
+    const current = () => this.room === room && room.state === 'connected' && this.enhancedIntent === intent && this.value.enhancedNoise === enhanced && this.value.canSpeak && !this.value.deafened;
     try {
       if (!graph?.live) {
         graph?.dispose();
@@ -637,13 +646,15 @@ export class VoiceClient {
           if (this.room !== room || this.enhanced !== graph) return;
           this.enhancedIntent++; graph?.dispose(); this.enhanced = undefined;
           if (graph) void room.localParticipant.unpublishTrack(graph.publicationTrack).catch(() => {});
-          this.update({ muted: true, enhancedStarting: false, enhancedNoiseApplied: false, enhancedNoiseError: 'Enhanced noise processing stopped. Your microphone is muted. Enable it to retry or turn enhanced processing off.' });
+          this.update({ muted: true, enhancedStarting: false, enhancedNoiseApplied: false, ...(enhanced ? { enhancedNoiseError: 'Enhanced noise processing stopped. Your microphone is muted. Enable it to retry or turn enhanced processing off.' } : { error: 'Microphone stopped. Enable it to try again.' }) });
           this.syncSpeakers(room);
         });
         this.enhanced = graph;
-        await graph.capture({ echoCancellation: true, autoGainControl: true, noiseSuppression: false,
-          ...(this.value.input === 'default' ? {} : { deviceId: { exact: this.value.input } }) }, true);
+        await graph.capture({ echoCancellation: true, autoGainControl: true,
+          ...(this.value.noiseSuppressionSupported || enhanced ? { noiseSuppression: enhanced ? false : this.value.noiseSuppression } : {}),
+          ...(this.value.input === 'default' ? {} : { deviceId: { exact: this.value.input } }) }, enhanced);
         if (!current()) return false;
+        graph.setGain(this.value.inputGain);
         await graph.track.mute();
       }
       if (!current() || !graph.live) return false;
@@ -654,10 +665,10 @@ export class VoiceClient {
       if (!current()) return false;
       await graph.track.unmute();
       if (!current() || !graph.open()) return false;
-      this.update({ muted: false, error: null, enhancedNoiseApplied: true, noiseSuppressionApplied: null }); this.syncSpeakers(room); void this.devices();
+      this.update({ muted: false, error: null, enhancedNoiseApplied: enhanced, noiseSuppressionApplied: enhanced ? null : graph.settings?.noiseSuppression ?? null }); this.syncSpeakers(room); void this.devices();
       return true;
     } catch (error) {
-      if (current()) this.update({ muted: true, enhancedNoiseApplied: false, enhancedNoiseError: enhancedFailure(error) });
+      if (current()) this.update({ muted: true, enhancedNoiseApplied: false, ...(enhanced ? { enhancedNoiseError: enhancedFailure(error) } : { error: microphoneFailure(error) }) });
       return false;
     } finally {
       if (!current() || !graph?.live || this.value.muted) {
@@ -673,10 +684,58 @@ export class VoiceClient {
     if (!room || room.state !== 'connected' || !this.value.canSpeak || !this.value.noiseSuppressionSupported || this.value.changingAudio || this.value.changingNoiseSuppression) return;
     this.update({ noiseSuppression: enabled, noiseSuppressionError: null });
     try { localStorage.setItem('dosvyazi-noise-suppression', String(enabled)); } catch { /* Keep this session's preference when storage is unavailable. */ }
+    // Our input-volume chain captures with the browser setting, so a change needs a fresh capture.
+    if (this.enhanced) { await this.restartGraph(room); return; }
     await this.applyNoiseSuppression(room);
   }
+  /** Recreates the input-volume chain (new device or browser processing) and restores the mic if it was on. */
+  private async restartGraph(room: Room) {
+    const live = !this.value.muted;
+    this.update({ changingAudio: true });
+    try {
+      this.enhancedIntent++; const graph = this.enhanced; this.enhanced = undefined; graph?.dispose();
+      if (graph) await room.localParticipant.unpublishTrack(graph.publicationTrack).catch(() => {});
+      if (this.room !== room) return;
+      this.update({ muted: true });
+      if (live && room.state === 'connected') await this.setEnhancedMicrophone(room, false);
+    } finally { if (this.room === room) this.update({ changingAudio: false }); }
+  }
+  /** Sets outgoing mic volume (0–300 %) for the current input device and remembers it. */
+  async setInputGain(percent: number) {
+    if (!Number.isFinite(percent)) return;
+    const inputGain = Math.max(0, Math.min(300, Math.round(percent)));
+    this.update({ inputGain });
+    try { localStorage.setItem(`dosvyazi-input-gain:${this.value.input}`, String(inputGain)); } catch { /* Applies for this page only. */ }
+    this.enhanced?.setGain(inputGain); this.ptt?.setGain(inputGain);
+    // The plain path has no gain stage: switch a live microphone onto our chain the first time it is needed.
+    const room = this.room;
+    if (room && !this.enhanced && !this.value.pushToTalk && !this.value.muted && inputGain !== 100 && room.state === 'connected' && !this.value.changingAudio) {
+      this.update({ changingAudio: true });
+      try { await this.setMicrophone(room, true); if (this.room === room) await this.setEnhancedMicrophone(room, false); }
+      finally { if (this.room === room) this.update({ changingAudio: false }); }
+    }
+  }
+  private levelTap: { context: AudioContext; analyser: AnalyserNode; track: MediaStreamTrack; samples: Float32Array<ArrayBuffer> } | undefined;
+  /** Outgoing microphone peak level in dBFS for the meter; −100 when the mic is off. */
+  inputLevel() {
+    if (this.value.muted || this.value.deafened) return -100;
+    const graph = this.enhanced ?? this.ptt;
+    if (graph) return graph.level();
+    const track = this.room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack;
+    if (!track || track.readyState !== 'live') return -100;
+    if (this.levelTap?.track !== track) {
+      void this.levelTap?.context.close().catch(() => {});
+      const context = new AudioContext(); const analyser = context.createAnalyser(); analyser.fftSize = 4096;
+      // Read-only tap: it never feeds back into what is sent to the call.
+      context.createMediaStreamSource(new MediaStream([track])).connect(analyser);
+      this.levelTap = { context, analyser, track, samples: new Float32Array(4096) };
+    }
+    const tap = this.levelTap; tap.analyser.getFloatTimeDomainData(tap.samples);
+    return peakDb(tap.samples);
+  }
+  releaseLevelTap() { void this.levelTap?.context.close().catch(() => {}); this.levelTap = undefined; }
   private async applyNoiseSuppression(room: Room) {
-    if (this.room !== room || this.value.enhancedNoise) return;
+    if (this.room !== room || this.value.enhancedNoise || this.enhanced) return;
     const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
     if (!this.value.noiseSuppressionSupported || !track || !microphoneIsLive(track)) {
       this.update({ noiseSuppressionApplied: null, noiseSuppressionError: null }); return;
@@ -773,7 +832,8 @@ export class VoiceClient {
     if (this.room === room) this.syncSpeakers(room);
   }
   private async setMicrophone(room: Room, muted: boolean) {
-    if (this.value.enhancedNoise) return this.setEnhancedMicrophone(room, muted);
+    // RNNoise, or input volume other than 100 %, uses our own processing chain; once created it stays for this capture.
+    if (this.value.enhancedNoise || this.enhanced || this.value.inputGain !== 100) return this.setEnhancedMicrophone(room, muted);
     try {
       const previous = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
       if (!muted && previous && !previous.isMuted && !microphoneIsLive(previous))
@@ -839,16 +899,20 @@ export class VoiceClient {
     if (kind === 'audioinput' && this.value.pushToTalk) return;
     const room = this.room;
     if (!room || this.value.changingQuality) return;
+    if (kind === 'audioinput' && !this.value.enhancedNoise && this.enhanced) {
+      if (this.value.changingAudio) return;
+      this.update({ input: id, inputGain: savedInputGain(id) }); await this.restartGraph(room); return;
+    }
     if (kind === 'audioinput' && this.value.enhancedNoise) {
       if (!this.value.muted || this.value.changingAudio) return;
       this.enhancedIntent++; const graph = this.enhanced; this.enhanced = undefined; graph?.dispose();
       if (graph) await room.localParticipant.unpublishTrack(graph.publicationTrack).catch(() => {});
-      if (this.room === room) this.update({ input: id, enhancedNoiseApplied: false, enhancedNoiseError: null });
+      if (this.room === room) this.update({ input: id, inputGain: savedInputGain(id), enhancedNoiseApplied: false, enhancedNoiseError: null });
       return;
     }
     try {
       if (!await room.switchActiveDevice(kind, id)) throw new Error();
-      if (this.room === room) this.update(kind === 'audioinput' ? { input: id, error: null } : { output: id, error: null });
+      if (this.room === room) this.update(kind === 'audioinput' ? { input: id, inputGain: savedInputGain(id), error: null } : { output: id, error: null });
       if (kind === 'audioinput' && this.room === room) await this.applyNoiseSuppression(room);
     } catch (error) {
       if (this.room !== room) return;

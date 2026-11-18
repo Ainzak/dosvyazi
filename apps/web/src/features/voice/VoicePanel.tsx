@@ -15,6 +15,7 @@ import { orderedVoiceMembers } from './participantOrder';
 import { ScreenShareControl } from './ScreenShareControl';
 import { EnhancedNoiseSettings } from './EnhancedNoiseSettings';
 import { enterVoiceChannel } from './enterVoiceChannel';
+import { InputVolumeSettings } from './InputVolumeSettings';
 
 function savedScreenAudio() {
   try { return localStorage.getItem('dosvyazi-screen-audio') === 'true'; } catch { return false; }
@@ -123,6 +124,7 @@ export function VoiceDock({ audioButtons = true }: { audioButtons?: boolean }) {
     {state.canSpeak && !state.canShareScreen && <p className="field-hint">{t('Screen sharing is not allowed in this room.')}</p>}
     {state.canSpeak && !state.canUseCamera && <p className="field-hint">{t('Camera sharing is not allowed in this room.')}</p>}
     <p className="field-hint">{t('Screen audio depends on your browser and chosen source. Camera and screen sharing stay off after reconnecting.')}</p>
+    <InputVolumeSettings state={state} client={client} />
     <label className="voice-volume">{t('Output volume')} <output>{state.volume}%</output><input aria-label={t('Output volume')} type="range" min="0" max="100" step="1" value={state.volume} onChange={event => client.volume(Number(event.target.value))} /></label>
     <div className="voice-noise-settings"><label><input type="checkbox" checked={state.noiseSuppression}
       disabled={!connected || state.pushToTalk || state.enhancedNoise || !state.canSpeak || !state.noiseSuppressionSupported || state.changingAudio || state.changingNoiseSuppression}

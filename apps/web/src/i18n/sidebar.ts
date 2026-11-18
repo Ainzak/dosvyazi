@@ -12,6 +12,11 @@ export const russianSidebar: Readonly<Record<string, string>> = {
   'Message #{value}': 'Сообщение в #{value}', 'Conversation tools': 'Инструменты беседы',
   'Stream volume: {value}%': 'Громкость трансляции: {value}%', '{name} stream volume': 'Громкость трансляции {name}', 'Back to call': 'Вернуться к звонку',
   'Watch stream': 'Смотреть трансляцию', 'LIVE': 'В ЭФИРЕ', 'Volume for {name}': 'Громкость {name}', 'Options for {name}': 'Действия для {name}',
+  'Input volume': 'Громкость микрофона', 'Microphone level': 'Уровень микрофона', 'Turn on your microphone to see its level.': 'Включите микрофон, чтобы увидеть уровень.',
+  'Very quiet — raise input volume or move closer.': 'Очень тихо — увеличьте громкость микрофона или говорите ближе.', 'Very loud — lower input volume to avoid distortion.': 'Очень громко — уменьшите громкость, чтобы не было искажений.',
+  'Speak normally; peaks should reach the green band.': 'Говорите обычно: пики должны доходить до зелёной зоны.',
+  'Saved for this microphone. Above 100% a limiter keeps loud speech from clipping. Changing from 100% briefly restarts your microphone.': 'Сохраняется для этого микрофона. Выше 100% ограничитель не даёт громкой речи искажаться. Переход со 100% ненадолго перезапускает микрофон.',
+  'Microphone stopped. Enable it to try again.': 'Микрофон остановлен. Включите его, чтобы попробовать снова.',
   'Theme': 'Тема', 'Classic': 'Классическая', 'Graphite': 'Графит',
   'Moving ends your current camera and screen share.': 'Переход завершит текущую трансляцию камеры и экрана.',
 };

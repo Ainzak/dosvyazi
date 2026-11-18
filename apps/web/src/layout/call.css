@@ -38,3 +38,10 @@
 .voice-video-viewer.is-mini-player .voice-viewer-heading h2 { font-size: 14px; }
 .voice-video-viewer.is-mini-player .voice-viewer-heading p:not(:has(a)) { display: none; }
 .voice-video-viewer.is-mini-player .voice-videos { grid-template-columns: minmax(0, 1fr); }
+
+/* Input volume and level meter in voice settings. */
+.voice-input-volume { min-width: 0; margin: 16px 0; padding: 12px; border: 1px solid var(--dv-line); border-radius: 12px; }
+.voice-input-volume legend { padding: 0 6px; font-weight: 650; }
+.voice-level-meter { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.voice-level-meter meter { flex: 1; height: 14px; }
+.voice-level-meter output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; color: var(--dv-muted); font-size: 13px; }
