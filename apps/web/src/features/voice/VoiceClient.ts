@@ -9,6 +9,7 @@ import type { MediaQuality, QualitySource, ScreenContent, ScreenQuality } from '
 import { ConnectionCounter, emptyConnectionStats } from './connectionStats';
 import type { ConnectionStats } from './connectionStats';
 import { GatedMicrophone, PttMicrophone, peakDb } from './PttMicrophone';
+import { nativePttEvent, nativePttPressed, nativePttSupported, nativePttTimeoutMs, setNativePtt } from './nativePtt';
 import { enhancedNoiseSupported } from './enhancedNoise';
 import { defaultShortcuts, matchesShortcut, plainShortcut, sameShortcut, savedShortcuts, saveShortcuts, shortcutEditing, validShortcut } from './voiceShortcuts';
 import type { VoiceShortcut, VoiceShortcuts } from './voiceShortcuts';
@@ -104,6 +105,12 @@ export class VoiceClient {
   private pttIntent = 0;
   private pttOpening = false;
   private pttKeyboardHeld = false;
+  /** Desktop shell: global push-to-talk is watching our key, the key is held, and the request sequence. */
+  private nativeActive = false;
+  private nativeHeld = false;
+  private nativeWanted: string | null = null;
+  private nativeRequest = 0;
+  private nativeWatchdog: ReturnType<typeof setTimeout> | undefined;
   private speakerSubscriptions = new Map<Participant, () => void>();
   private activity: AudioActivity | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -121,7 +128,31 @@ export class VoiceClient {
   private counter = new ConnectionCounter();
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   snapshot = () => this.value;
-  private update(next: Partial<VoiceSnapshot>) { this.value = { ...this.value, ...next }; this.listeners.forEach(listener => listener()); }
+  private update(next: Partial<VoiceSnapshot>) { this.value = { ...this.value, ...next }; this.syncNativePtt(); this.listeners.forEach(listener => listener()); }
+  /** In the desktop shell, watch the talk key outside the window while in voice with Push to Talk on. */
+  private syncNativePtt() {
+    if (!nativePttSupported()) return;
+    const binding = this.room && this.value.pushToTalk ? this.value.shortcuts.talk : null;
+    const wanted = binding && JSON.stringify([binding.code, binding.ctrl, binding.alt, binding.shift]);
+    if (wanted === this.nativeWanted) return;
+    this.nativeWanted = wanted;
+    if (!binding) this.nativeActive = false;
+    const request = ++this.nativeRequest;
+    void setNativePtt(binding).then(watching => { if (request === this.nativeRequest) this.nativeActive = watching && binding !== null; });
+  }
+  private nativePtt = (event: Event) => {
+    if (!nativePttPressed(event)) { if (this.nativeHeld) this.releasePtt(); return; }
+    if (!this.nativeActive) return;
+    // Typing in this window (chat, recording a shortcut) is not talking; heartbeats retry once it ends.
+    if (document.hasFocus() && shortcutEditing(document.activeElement)) return;
+    if (!this.nativeHeld) { void this.holdToTalk(true, true); this.nativeHeld = this.value.pttHeld; }
+    if (this.nativeHeld) {
+      clearTimeout(this.nativeWatchdog);
+      this.nativeWatchdog = setTimeout(() => { if (this.nativeHeld) this.releasePtt(); }, nativePttTimeoutMs);
+    }
+  };
+  /** Leaving the window ends an in-window hold, but a global (desktop) hold continues, e.g. in a game. */
+  private pttBlur = () => { if (!this.nativeHeld) this.releasePtt(); };
 
   attach(user: string | undefined) {
     if (this.user !== user) { this.epoch++; this.disconnect(); this.lease = undefined; this.generation = undefined; this.value = initial(); this.user = user; this.update({}); }
@@ -130,7 +161,8 @@ export class VoiceClient {
     window.addEventListener('online', this.online);
     navigator.mediaDevices?.addEventListener('devicechange', this.deviceChange);
     window.addEventListener('keydown', this.pttDown); window.addEventListener('keyup', this.pttUp, true);
-    window.addEventListener('blur', this.releasePtt); document.addEventListener('visibilitychange', this.pttVisibility);
+    window.addEventListener('blur', this.pttBlur); document.addEventListener('visibilitychange', this.pttVisibility);
+    window.addEventListener(nativePttEvent, this.nativePtt);
     document.addEventListener('focusin', this.shortcutFocus);
     document.addEventListener('compositionstart', this.releasePtt);
   }
@@ -139,7 +171,8 @@ export class VoiceClient {
     window.removeEventListener('offline', this.offline); window.removeEventListener('online', this.online);
     navigator.mediaDevices?.removeEventListener('devicechange', this.deviceChange);
     window.removeEventListener('keydown', this.pttDown); window.removeEventListener('keyup', this.pttUp, true);
-    window.removeEventListener('blur', this.releasePtt); document.removeEventListener('visibilitychange', this.pttVisibility);
+    window.removeEventListener('blur', this.pttBlur); document.removeEventListener('visibilitychange', this.pttVisibility);
+    window.removeEventListener(nativePttEvent, this.nativePtt);
     document.removeEventListener('focusin', this.shortcutFocus);
     document.removeEventListener('compositionstart', this.releasePtt);
     this.epoch++; this.disconnect();
@@ -149,7 +182,7 @@ export class VoiceClient {
   private deviceChange = () => { void this.devices(); };
   private disconnect() {
     const old = this.room; this.room = undefined;
-    this.pttIntent++; this.ptt?.dispose(); this.ptt = undefined; this.pttOpening = false; this.pttKeyboardHeld = false;
+    this.pttIntent++; this.ptt?.dispose(); this.ptt = undefined; this.pttOpening = false; this.pttKeyboardHeld = false; this.nativeHeld = false; clearTimeout(this.nativeWatchdog);
     this.enhancedIntent++; this.enhanced?.dispose(); this.enhanced = undefined;
     this.releaseLevelTap();
     clearInterval(this.statsTimer); this.statsTimer = undefined; this.blockedVideo.clear(); this.mutedScreenShares.clear();
@@ -398,7 +431,8 @@ export class VoiceClient {
     if (this.pttKeyboardHeld && binding && (event.ctrlKey !== binding.ctrl || event.altKey !== binding.alt || event.shiftKey !== binding.shift || event.metaKey)) this.releasePtt();
     if (!this.room || this.value.status !== 'Connected' || event.defaultPrevented || event.isComposing || event.repeat || document.hidden || shortcutEditing(event.target)) return;
     if (this.value.pushToTalk) {
-      if (this.value.pttHeld || !matchesShortcut(event, binding)) return;
+      // The desktop shell reports this key globally; handling it here too would end holds on key-repeat quirks.
+      if (this.nativeActive || this.value.pttHeld || !matchesShortcut(event, binding)) return;
       this.pttKeyboardHeld = true; event.preventDefault(); void this.holdToTalk(true);
     } else if (matchesShortcut(event, this.value.shortcuts.mute) && !this.value.deafened && this.value.canSpeak && !this.value.changingAudio && !this.value.changingQuality && !this.value.changingNoiseSuppression) {
       event.preventDefault(); void this.microphone(!this.value.muted);
@@ -409,9 +443,9 @@ export class VoiceClient {
     if (this.pttKeyboardHeld && (!binding || event.code === binding.code || event.ctrlKey !== binding.ctrl || event.altKey !== binding.alt || event.shiftKey !== binding.shift || event.metaKey)) this.releasePtt();
   };
   private shortcutFocus = (event: FocusEvent) => { if (shortcutEditing(event.target)) this.releasePtt(); };
-  private pttVisibility = () => { if (document.hidden) this.releasePtt(); };
+  private pttVisibility = () => { if (document.hidden && !this.nativeHeld) this.releasePtt(); };
   private releasePtt = () => {
-    this.pttKeyboardHeld = false;
+    this.pttKeyboardHeld = false; this.nativeHeld = false; clearTimeout(this.nativeWatchdog);
     if (!this.room && !this.ptt && !this.value.pttHeld) return;
     if (!this.value.pushToTalk && !this.ptt) return;
     this.pttIntent++; this.ptt?.close();
@@ -451,10 +485,11 @@ export class VoiceClient {
     } catch { if (this.room === room) this.update({ error: 'Microphone mode could not change. Leave voice and try again.' }); }
     finally { if (this.room === room) this.update({ changingAudio: false }); }
   }
-  async holdToTalk(held: boolean) {
+  /** `global`: the desktop shell's key watcher, which keeps working while the window is hidden or minimized. */
+  async holdToTalk(held: boolean, global = false) {
     if (!held) { this.releasePtt(); return; }
     const room = this.room;
-    if (!this.value.pushToTalk || this.value.pttHeld || this.pttOpening || !room || room.state !== 'connected' || !this.value.canSpeak || this.value.deafened || this.value.changingAudio || this.value.changingQuality || this.value.changingNoiseSuppression || document.hidden) return;
+    if (!this.value.pushToTalk || this.value.pttHeld || this.pttOpening || !room || room.state !== 'connected' || !this.value.canSpeak || this.value.deafened || this.value.changingAudio || this.value.changingQuality || this.value.changingNoiseSuppression || (document.hidden && !global)) return;
     const intent = ++this.pttIntent;
     const current = () => this.room === room && room.state === 'connected' && this.value.pushToTalk && this.value.pttHeld && this.pttIntent === intent && this.value.canSpeak && !this.value.deafened;
     this.update({ pttHeld: true, changingAudio: true, error: null, enhancedNoiseError: null }); this.pttOpening = true;

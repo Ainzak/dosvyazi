@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useI18n } from '../../i18n/LocaleContext';
 import type { VoiceClient, VoiceSnapshot } from './VoiceClient';
+import { nativePttSupported } from './nativePtt';
 import { shortcutFromEvent, shortcutLabel } from './voiceShortcuts';
 import type { VoiceShortcuts } from './voiceShortcuts';
 
@@ -38,6 +39,7 @@ export function VoiceShortcutSettings({ state, client }: { state: VoiceSnapshot;
     <p className="field-hint">{t('Select a shortcut field, then press a physical key with optional Ctrl, Alt or Shift. Escape cancels. Saved on this device.')}</p>
     <ShortcutField action="talk" state={state} client={client} /><ShortcutField action="mute" state={state} client={client} />
     <button type="button" className="secondary-button" onClick={() => client.resetShortcuts()}>{t('Reset microphone shortcuts')}</button>
+    {nativePttSupported() && <p className="field-hint">{t('Desktop app: the push-to-talk shortcut also works while another program, such as a game, is in focus. The key still reaches that program.')}</p>}
     <p className="field-hint">{t('Shortcuts work only in the active app tab, outside text fields. Browser and system shortcuts may be unavailable. Key positions stay the same in English and Russian layouts.')}</p>
     <p className="field-hint">{t('Mute/unmute works in continuous microphone mode. In Push to Talk, hold the talk shortcut or the on-screen button instead.')}</p>
   </fieldset>;
