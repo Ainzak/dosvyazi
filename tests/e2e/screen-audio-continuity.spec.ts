@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { SignalRequest, TrackSource } from '@livekit/protocol';
-import { createInvitation, audioSettings, joinVoice, startScreenShare } from './workspace-navigation';
+import { createInvitation, audioSettings, joinVoice, startScreenShare, closeSettings } from './workspace-navigation';
 
 type Fixture = { options: DisplayMediaStreamOptions | undefined; screen: MediaStreamTrack | undefined; screenContext: AudioContext | undefined; microphone: GainNode | undefined; microphoneTrack: MediaStreamTrack | undefined; peers: RTCPeerConnection[] };
 declare global { interface Window { continuityFixture: Fixture } }
@@ -86,7 +86,7 @@ test('screen audio uses a separate non-speech capture and Opus policy', async ({
     return result;
   });
   await expect.poll(policies).toMatchObject({ screen: { opus: true, dtx: false, hint: 'music' } });
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
   await expect.poll(() => requests).toEqual(expect.arrayContaining([
     { source: TrackSource.SCREEN_SHARE_AUDIO, disableDtx: true },
     { source: TrackSource.MICROPHONE, disableDtx: false },
@@ -94,16 +94,16 @@ test('screen audio uses a separate non-speech capture and Opus policy', async ({
   // The requested microphone preference is independent; the negotiated answer
   // may coalesce codec parameters across the bundled audio sections.
   await expect.poll(policies).toMatchObject({ screen: { opus: true, dtx: false }, microphone: { opus: true } });
-  await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
-  await page.getByRole('button', { name: 'Share screen', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Share screen', exact: true }).click();
   const source = page.getByRole('dialog', { name: 'Share your screen', exact: true });
   await source.getByLabel('Sound source', { exact: true }).selectOption('system');
   await expect(source.getByText('System audio can include the voices in this call.')).toBeVisible();
   await source.getByRole('button', { name: 'Choose source', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.continuityFixture.options)).toMatchObject({ windowAudio: 'system', systemAudio: 'include', audio: { restrictOwnAudio: true } });
-  await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 // Measures decoded screen energy separately from microphone energy. Counts alone cannot
@@ -169,12 +169,12 @@ test('screen sound survives simultaneous microphone speech, mute, processing and
       evidence.push({ phase, ...sample });
     };
     await check('microphone-muted');
-    await receiver.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(receiver); await receiver.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(page.locator('audio')).toHaveCount(1); await check('viewer-speaking');
     expect(await receiver.evaluate(() => window.continuityFixture.microphoneTrack?.readyState)).toBe('live');
     await receiver.evaluate(() => { window.continuityFixture.microphone!.gain.value = 0; }); await check('viewer-silent');
     await receiver.evaluate(() => { window.continuityFixture.microphone!.gain.value = .06; }); await check('viewer-speaking-again');
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(receiver.locator('audio')).toHaveCount(2);
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(receiver.locator('audio')).toHaveCount(2);
     await check('microphone-and-screen');
     // Prove the second source is really being decoded, rather than merely published.
     expect(await receiver.evaluate(async () => {
@@ -187,13 +187,13 @@ test('screen sound survives simultaneous microphone speech, mute, processing and
     })).toBeGreaterThan(-55);
     await page.evaluate(() => { window.continuityFixture.microphone!.gain.value = 0; }); await check('microphone-silent');
     await page.evaluate(() => { window.continuityFixture.microphone!.gain.value = .06; }); await check('microphone-speaking-again');
-    await page.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await check('microphone-muted-again');
+    await closeSettings(page); await page.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await check('microphone-muted-again');
     await audioSettings(page); await page.getByRole('checkbox', { name: 'Noise suppression', exact: true }).uncheck();
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('browser-suppression-off');
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('browser-suppression-off');
     await audioSettings(page); await page.getByRole('checkbox', { name: 'Enhanced noise suppression (RNNoise)', exact: true }).check();
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('enhanced-microphone');
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('enhanced-microphone');
     await audioSettings(page); await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check();
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
     const hold = page.getByRole('button', { name: 'Hold to talk', exact: false });
@@ -204,11 +204,11 @@ test('screen sound survives simultaneous microphone speech, mute, processing and
     await page.keyboard.up('KeyV'); await check('ptt-released');
     await audioSettings(receiver); await receiver.getByRole('checkbox', { name: 'Enhanced noise suppression (RNNoise)', exact: true }).check();
     await receiver.getByRole('button', { name: 'Close settings', exact: true }).click();
-    await receiver.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('viewer-enhanced-microphone');
-    await receiver.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await check('viewer-muted-again');
+    await closeSettings(receiver); await receiver.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('viewer-enhanced-microphone');
+    await closeSettings(receiver); await receiver.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await check('viewer-muted-again');
     await info.attach('decoded-screen-continuity', { body: JSON.stringify({ synthetic: true, evidence }, null, 2), contentType: 'application/json' });
-    await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
-    await receiver.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(receiver); await receiver.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await context.close(); }
 });

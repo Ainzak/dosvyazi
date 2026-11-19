@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { changeLanguage, workspaceLink, clickJoinVoice, viewVoiceChannel } from './workspace-navigation';
+import { changeLanguage, workspaceLink, clickJoinVoice, settingsSection, viewVoiceChannel } from './workspace-navigation';
 import { matchesShortcut, plainShortcut, sameShortcut, savedShortcuts, saveShortcuts, shortcutFromEvent, shortcutLabel, validShortcut } from '../../apps/web/src/features/voice/voiceShortcuts';
 
 test('voice shortcut storage migrates old keys and rejects corrupt or colliding saved data', () => {
@@ -54,7 +54,7 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   const dock = page.getByRole('region', { name: /^(Voice controls|Управление голосом)$/ });
   await expect(dock).toContainText('Connected · Muted', { timeout: 20_000 });
   const panel = page.locator('#voice-settings'), toggle = dock.getByRole('button', { name: 'Audio and sharing settings', exact: true });
-  await toggle.click();
+  await toggle.click(); await settingsSection(page, 'Keybinds');
   const talk = panel.getByLabel('Push-to-talk shortcut', { exact: true }), mute = panel.getByLabel('Mute/unmute shortcut', { exact: true });
   await talk.click(); await talk.press('Shift+KeyV'); await expect(talk).toHaveValue('Shift + V');
   await mute.click(); await mute.press('Shift+KeyV');
@@ -91,13 +91,13 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   await expect(dock.page().getByRole('button', { name: 'Mute microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await draft.focus(); await expect(hold).toHaveAttribute('aria-pressed', 'false');
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', key: 'М', bubbles: true })));
-  await toggle.click(); await panel.getByRole('button', { name: 'Clear push-to-talk shortcut', exact: true }).click(); await expect(talk).toHaveValue('Not assigned');
+  await toggle.click(); await settingsSection(page, 'Keybinds'); await panel.getByRole('button', { name: 'Clear push-to-talk shortcut', exact: true }).click(); await expect(talk).toHaveValue('Not assigned');
   await panel.getByRole('button', { name: 'Close settings', exact: true }).click(); await hold.focus(); await page.keyboard.press('Shift+KeyV'); await expect(hold).toHaveAttribute('aria-pressed', 'false');
-  await toggle.click(); await panel.getByRole('button', { name: 'Reset microphone shortcuts', exact: true }).click();
+  await toggle.click(); await settingsSection(page, 'Keybinds'); await panel.getByRole('button', { name: 'Reset microphone shortcuts', exact: true }).click();
   await expect(talk).toHaveValue('V'); await expect(mute).toHaveValue('Not assigned');
   await talk.click(); await talk.press('Shift+KeyV'); await mute.click(); await mute.press('Shift+KeyM');
   await panel.getByRole('button', { name: 'Close settings', exact: true }).click();
-  await changeLanguage(page, 'ru'); await dock.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click();
+  await changeLanguage(page, 'ru'); await dock.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click(); await settingsSection(page, 'Горячие клавиши');
   await page.getByLabel('Сочетание для передачи голоса', { exact: true }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('shortcuts-ru.png'), fullPage: true });
@@ -105,8 +105,9 @@ test('custom voice shortcuts persist, guard editing and safely release on modifi
   await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
   await page.reload(); await changeLanguage(page, 'en');
   await viewVoiceChannel(page); await clickJoinVoice(page);
-  await expect(dock).toContainText('Connected · Muted'); await toggle.click();
+  await expect(dock).toContainText('Connected · Muted'); await toggle.click(); await settingsSection(page, 'Keybinds');
   await expect(talk).toHaveValue('Shift + V'); await expect(mute).toHaveValue('Shift + M');
+  await settingsSection(page, 'Voice & Video');
   await expect(panel.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeChecked();
   await panel.getByRole('button', { name: 'Close settings', exact: true }).click();
   await dock.getByRole('button', { name: 'Leave voice', exact: true }).click();

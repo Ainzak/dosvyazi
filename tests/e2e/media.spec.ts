@@ -1,4 +1,4 @@
-import { createInvitation, startScreenShare, audioSettings, changeLanguage, communityOverview, joinVoice, workspaceLink } from './workspace-navigation';
+import { createInvitation, startScreenShare, audioSettings, changeLanguage, communityOverview, joinVoice, workspaceLink, closeSettings } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { components } from '../../apps/web/src/api/schema';
@@ -80,7 +80,7 @@ test('screen video ending during a pending publication retires paired audio with
   await page.evaluate(() => { (window as unknown as { screenOfferReleases: (() => void)[] }).screenOfferReleases.splice(0).forEach(resolve => resolve()); });
   await expect(page.getByRole('button', { name: 'Share screen', exact: true })).toBeEnabled();
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted');
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('screen audio ending alone keeps video visible and reports the missing audio', async ({ page }) => {
@@ -93,7 +93,7 @@ test('screen audio ending alone keeps video visible and reports the missing audi
   await expect(dock.getByText('No screen audio is shared', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
   expect(await page.evaluate(() => (window as unknown as { mediaFixture: { tracks: MediaStreamTrack[] } }).mediaFixture.tracks.find(t => t.kind === 'video')!.readyState)).toBe('live');
-  await page.getByRole('button', { name: 'Stop sharing', exact: true }).click(); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click(); await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('screen sound is deliberate, received without microphone and stops with its video source', async ({ page, browser }, info) => {
@@ -110,7 +110,7 @@ test('screen sound is deliberate, received without microphone and stops with its
     await joinVoice(page); const dock = page.getByRole('region', { name: /^(Voice controls|Управление голосом)$/ });
     await expect(dock).toContainText('Connected · Muted', { timeout: 20_000 });
     let joins = 0; page.on('response', r => { if (r.status() === 200 && r.request().method() === 'POST' && r.url().endsWith('/voice/join')) joins++; });
-    await page.getByRole('button', { name: 'Share screen', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Share screen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Share your screen', exact: true });
     await expect(dialog.getByRole('checkbox')).not.toBeChecked();
     const quality = dialog.getByRole('combobox', { name: 'Screen-sharing quality' });
@@ -118,7 +118,7 @@ test('screen sound is deliberate, received without microphone and stops with its
     await quality.selectOption('high');
     await dialog.getByRole('checkbox').check(); await dialog.getByRole('checkbox').press('Escape'); await expect(dialog).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { mediaFixture: { requests: boolean[] } }).mediaFixture.requests.length)).toBe(0);
-    await page.getByRole('button', { name: 'Share screen', exact: true }).click(); await expect(dialog.getByRole('checkbox')).toBeChecked();
+    await closeSettings(page); await page.getByRole('button', { name: 'Share screen', exact: true }).click(); await expect(dialog.getByRole('checkbox')).toBeChecked();
     await expect(quality).toHaveValue('high');
     await dialog.getByRole('button', { name: 'Choose source', exact: true }).click();
     await expect(dock.getByText('Screen audio is shared', { exact: true })).toBeVisible();
@@ -130,7 +130,7 @@ test('screen sound is deliberate, received without microphone and stops with its
     await expect.poll(() => screenSignal(peer)).toBeGreaterThan(.001);
     await expect(peer.locator('.voice-video-tile').getByText('Screen audio is shared', { exact: true })).toBeVisible();
     await expectVideosDecoded(peer);
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(peer.locator('audio')).toHaveCount(2);
     await audioSettings(peer);
     const volume = peer.getByRole('slider', { name: 'Output volume', exact: true });
@@ -156,14 +156,14 @@ test('screen sound is deliberate, received without microphone and stops with its
     await expect.poll(playback).toEqual([{ volume: .2, muted: false }, { volume: .5, muted: true }]);
     await streamMute.click();
     await expect.poll(playback).toEqual([{ volume: .2, muted: false }, { volume: .5, muted: false }]);
-    await peer.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).muted))).toBe(true);
-    await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.every(e => !(e as HTMLAudioElement).muted))).toBe(true);
-    await page.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(dock.getByText('Screen audio is paused', { exact: true })).toBeVisible();
     await expect.poll(() => screenSignal(peer, .5)).toBeLessThan(.0001);
-    await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect.poll(() => screenSignal(peer, .5)).toBeGreaterThan(.001);
     // End only the video, as some browser source-stop paths do. Audio must stop too.
     await page.evaluate(() => { const video = (window as unknown as { mediaFixture: { tracks: MediaStreamTrack[] } }).mediaFixture.tracks.find(t => t.kind === 'video')!; video.stop(); video.dispatchEvent(new Event('ended')); });
@@ -173,14 +173,14 @@ test('screen sound is deliberate, received without microphone and stops with its
     await expect.poll(playback).toEqual([{ volume: .2, muted: false }]);
     await startScreenShare(page, false); await expect(dock.getByText('No screen audio is shared', { exact: true })).toBeVisible();
     await expect.poll(playback).toEqual([{ volume: .2, muted: false }]);
-    await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
     // A selected source may refuse audio even when the requested preference is on.
     await page.evaluate(() => { (window as unknown as { mediaFixture: { mode: string } }).mediaFixture.mode = 'no-audio'; });
     await startScreenShare(page, true);
     await expect(dock.getByText('No screen audio is shared', { exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('did not provide screen audio');
     expect(joins).toBe(0);
-    await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
     await changeLanguage(page, 'ru');
     await dock.getByRole('button', { name: 'Поделиться экраном', exact: true }).click();
     const russian = page.getByRole('dialog', { name: 'Демонстрация экрана', exact: true });
@@ -188,13 +188,13 @@ test('screen sound is deliberate, received without microphone and stops with its
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath('screen-audio-choice-ru.png'), fullPage: true });
     await russian.getByRole('button', { name: 'Отмена', exact: true }).click();
-    await dock.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
+    await closeSettings(dock); await dock.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
     await page.reload(); await changeLanguage(page, 'en'); await joinVoice(page);
     await expect(dock).toContainText('Connected · Muted', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Share screen', exact: true }).click(); await expect(dialog.getByRole('checkbox')).toBeChecked();
+    await closeSettings(page); await page.getByRole('button', { name: 'Share screen', exact: true }).click(); await expect(dialog.getByRole('checkbox')).toBeChecked();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     expect(await page.evaluate(() => (window as unknown as { mediaFixture: { requests: boolean[] } }).mediaFixture.requests.length)).toBe(0);
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await peer.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await closeSettings(peer); await peer.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await other.close(); }
 });
 
@@ -227,25 +227,25 @@ test('camera and screen video coexist with microphone, focus, deafen and access 
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected', { timeout: 20_000 });
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected', { timeout: 20_000 });
     await expect(member.locator('.voice-videos video')).toHaveCount(0);
-    await member.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Enable camera', exact: true }).click();
     await expect(member.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'View shared video (1)', exact: true }).click();
     await member.getByRole('button', { name: 'View shared video (1)', exact: true }).click();
     await expect(page.locator('.voice-videos video')).toHaveCount(1, { timeout: 15000 });
     await expectVideosDecoded(page);
-    await audioSettings(member);
+    await audioSettings(member, 'Streaming');
   await member.getByLabel('Include screen audio when available', { exact: true }).check();
     await startScreenShare(member);
     await expect(member.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
     await expect(page.locator('.voice-videos video')).toHaveCount(2, { timeout: 15000 });
     await expectVideosDecoded(page);
-    await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(member.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
-    await member.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Deafened');
     await expect(member.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
     await expect(member.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
-    await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await workspaceLink(member, 'general');
     await expect(member.getByRole('heading', { name: '#general' })).toBeVisible();
     await expect(member.locator('.voice-videos video')).toHaveCount(2);
@@ -271,13 +271,13 @@ test('camera and screen video coexist with microphone, focus, deafen and access 
     await expect(member.getByRole('button', { name: 'Enable camera', exact: true })).toBeEnabled({ timeout: 25000 });
     await expect(member.getByRole('button', { name: 'Share screen', exact: true })).toBeDisabled();
     await expect.poll(() => member.evaluate(() => (window as unknown as { mediaFixture: { tracks: MediaStreamTrack[] } }).mediaFixture.tracks.every(track => track.readyState === 'ended'))).toBe(true);
-    await member.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Enable camera', exact: true }).click();
     // A generation transition reconnects both clients and resets viewing consent.
     await page.getByRole('button', { name: 'View shared video (1)', exact: true }).click();
     await expect(page.locator('.voice-videos video')).toHaveCount(1, { timeout: 15000 });
-    await member.getByRole('button', { name: 'Stop camera', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Stop camera', exact: true }).click();
     await expect(page.locator('.voice-videos video')).toHaveCount(0);
-    await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
@@ -303,8 +303,8 @@ test('third participant leaving preserves peer sessions, camera and screen publi
     }
     await joinVoice(page);
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
-    await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
     await startScreenShare(page);
     await receiver.getByRole('button', { name: 'View shared video (2)', exact: true }).click();
     await expectVideosDecoded(receiver);
@@ -313,7 +313,7 @@ test('third participant leaving preserves peer sessions, camera and screen publi
     const before = await tracks();
     let rejoined = 0;
     for (const peer of [page, receiver]) peer.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/voice/join')) rejoined++; });
-    await departing.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(departing); await departing.getByRole('button', { name: 'Leave voice', exact: true }).click();
     await expect(departing.getByRole('region', { name: 'Voice controls' })).toHaveCount(0);
     await expect.poll(async () => {
       const state = await (await page.request.get(`/api/v1/communities/${community}/voice`)).json() as { participants: unknown[] };
@@ -329,8 +329,8 @@ test('third participant leaving preserves peer sessions, camera and screen publi
     expect(await tracks()).toEqual(before);
     await expectVideosDecoded(receiver);
     expect(await page.evaluate(() => (window as unknown as { mediaFixture: { tracks: MediaStreamTrack[] } }).mediaFixture.tracks.every(track => track.readyState === 'live'))).toBe(true);
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
-    await receiver.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(receiver); await receiver.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await Promise.all(contexts.map(peer => peer.close())); }
 });
 
@@ -347,7 +347,7 @@ test('screen cancellation and late picker result keep capture off after leaving'
   await page.evaluate(() => { (window as unknown as { mediaFixture: { mode: string } }).mediaFixture.mode = 'delay'; });
   await startScreenShare(page, true);
   await expect(page.getByRole('button', { name: 'Share screen', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Voice controls' })).toHaveCount(0);
   await page.evaluate(() => { (window as unknown as { mediaFixture: { resolve: (() => void) | null } }).mediaFixture.resolve!(); });
   await expect.poll(() => page.evaluate(() => {
@@ -374,14 +374,14 @@ test('camera denial is recoverable and offline recovery never recaptures media',
   await expect(page.getByRole('heading', { name: 'Recovery crew' })).toBeVisible();
   await joinVoice(page);
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
-  await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
   await expect(page.getByText('Camera unavailable. Allow camera access and check the selected device, then try again.', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
   await page.evaluate(() => { (window as unknown as { cameraFixture: { denied: boolean } }).cameraFixture.denied = false; });
-  await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
   await page.evaluate(() => { (window as unknown as { mediaFixture: { mode: string } }).mediaFixture.mode = 'no-audio'; });
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   await page.getByLabel('Include screen audio when available', { exact: true }).check();
   await startScreenShare(page);
   await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
@@ -406,7 +406,7 @@ test('camera denial is recoverable and offline recovery never recaptures media',
   await expect(page.getByRole('button', { name: 'Enable camera', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Share screen', exact: true })).toBeEnabled();
   await expect(page.locator('.voice-videos video')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('SFU rejects camera and screen publication even if a client bypasses its own source checks', async ({ page, browser }) => {

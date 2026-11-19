@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { VoiceState } from '../../apps/web/src/api/voice';
 import { orderedVoiceMembers } from '../../apps/web/src/features/voice/participantOrder';
-import { createInvitation, audioSettings, changeLanguage, joinVoice, viewVoiceChannel } from './workspace-navigation';
+import { createInvitation, audioSettings, changeLanguage, joinVoice, viewVoiceChannel, closeSettings } from './workspace-navigation';
 test.use({ serviceWorkers: 'block' });
 
 async function register(page: Page, name: string) {
@@ -56,27 +56,27 @@ test('remote mute state follows the microphone and order survives shuffled polls
     const names = people.locator('.voice-participant-name');
     await expect(names).toHaveText(['Alex member', 'Zed owner · You']);
     const initialPolls = polls;
-    await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(alex).not.toContainText('Microphone muted');
     await expect(alex.locator('.lucide-mic')).toBeVisible();
     await expect(names).toHaveText(['Alex member', 'Zed owner · You']);
-    await peer.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Mute microphone', exact: true }).click();
     await expect(alex).toContainText('Microphone muted');
     await expect.poll(() => polls).toBeGreaterThan(initialPolls + 2);
     await expect(names).toHaveText(['Alex member', 'Zed owner · You']);
-    await peer.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Enable camera', exact: true }).click();
     await expect(alex).toContainText('Microphone muted');
-    await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
-    await peer.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(alex).toContainText('Microphone muted');
-    await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect(alex).not.toContainText('Microphone muted');
-    await peer.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Mute microphone', exact: true }).click();
     await audioSettings(peer);
     await peer.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check();
     await expect(peer.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled();
     await peer.getByRole('button', { name: 'Close settings', exact: true }).click();
-    await peer.getByRole('button', { name: 'Hold to talk', exact: true }).focus();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Hold to talk', exact: true }).focus();
     await peer.keyboard.down('KeyV');
     await expect(alex).not.toContainText('Microphone muted');
     await peer.keyboard.up('KeyV');
@@ -86,7 +86,7 @@ test('remote mute state follows the microphone and order survives shuffled polls
     await page.screenshot({ path: info.outputPath('remote-muted-ru.png'), fullPage: true });
     await expect(names).toHaveText(['Alex member', 'Zed owner · Вы']);
     expect(joins).toBe(1);
-    await peer.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Leave voice', exact: true }).click();
     await expect(alex).toHaveCount(0); expect(joins).toBe(1);
   } finally {
     // Drain in-flight polling interceptions before Playwright disposes the response context.

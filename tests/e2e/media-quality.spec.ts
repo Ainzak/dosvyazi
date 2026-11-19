@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { createInvitation, startScreenShare, audioSettings, changeLanguage, communityOverview, joinVoice } from './workspace-navigation';
+import { createInvitation, startScreenShare, audioSettings, changeLanguage, communityOverview, joinVoice, closeSettings, settingsSection } from './workspace-navigation';
 
 // Chromium's second default fake device uses Y16 depth frames. Device0 and3
 // use I420, so use those two independent color sources for camera and screen.
@@ -70,13 +70,13 @@ async function setup(page: Page) {
 }
 async function join(page: Page) {
   await joinVoice(page); await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 20_000 });
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
 }
 const audio = (p: Page) => p.getByRole('checkbox', { name: 'Reduce audio quality', exact: true });
 const camera = (p: Page) => p.getByRole('checkbox', { name: 'Reduce camera quality', exact: true });
 const screen = (p: Page) => p.getByLabel('Screen-sharing quality', { exact: true });
 async function select(page: Page, a: boolean, c: boolean, s: string) {
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   if (await audio(page).isChecked() !== a) await audio(page).click();
   await expect(audio(page)).toHaveJSProperty('checked', a); await expect(audio(page)).toBeEnabled();
   if (await camera(page).isChecked() !== c) await camera(page).click();
@@ -99,16 +99,16 @@ test('independent quality preferences cover all combinations without starting in
     await expect.poll(() => page.evaluate(() => [localStorage.getItem('dosvyazi-quality-audio') ?? 'standard', localStorage.getItem('dosvyazi-quality-camera') ?? 'standard', localStorage.getItem('dosvyazi-quality-screen')])).toEqual([a ? 'economy' : 'standard', c ? 'economy' : 'standard', s]);
   }
   expect(await page.evaluate(() => [window.qualityFixture.mic.length, window.qualityFixture.camera.length, window.qualityFixture.screen.length])).toEqual([0, 0, 0]);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await page.reload(); await join(page); await expect(audio(page)).toBeChecked(); await expect(camera(page)).toBeChecked(); await expect(screen(page)).toHaveValue('ultra');
   await changeLanguage(page, 'ru');
-  await page.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click();
+  await page.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click(); await settingsSection(page, 'Трансляции');
   await expect(page.getByRole('checkbox', { name: 'Снизить качество звука', exact: true })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Снизить качество камеры', exact: true })).toBeChecked();
   await page.getByLabel('Качество демонстрации экрана', { exact: true }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('quality-settings-ru.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
 });
 
 test('live sixteen-profile matrix changes only its source and high screen sends more detail to a peer', async ({ page, browser, context }, info) => {
@@ -122,15 +122,15 @@ test('live sixteen-profile matrix changes only its source and high screen sends 
     await join(page); await join(peer);
     // The delivery assertion below measures spatial detail. Motion priority is
     // allowed to downscale under load and is covered separately in screen-motion.
-    await audioSettings(page); await page.getByLabel('Screen content priority', { exact: true }).selectOption('detail');
+    await audioSettings(page, 'Streaming'); await page.getByLabel('Screen content priority', { exact: true }).selectOption('detail');
     await expect(page.getByLabel('Screen content priority', { exact: true })).toBeEnabled();
     let joins = 0; page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/voice/join')) joins++; });
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
-    await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
     await startScreenShare(page);
     await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
-    await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(peer.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
     const peerMic = (await sources(peer)).mic!.id;
     await audioSettings(peer);
@@ -167,7 +167,7 @@ test('live sixteen-profile matrix changes only its source and high screen sends 
     await expect.poll(() => video.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight]), { timeout: 20_000 }).toEqual([2560, 1440]);
     expect(joins).toBe(0);
     expect(await page.evaluate(() => [window.qualityFixture.mic.length, window.qualityFixture.camera.length, window.qualityFixture.screen.length])).toEqual([1, 1, 1]);
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
     expect(await page.evaluate(() => [...window.qualityFixture.mic, ...window.qualityFixture.camera, ...window.qualityFixture.screen].every(track => track.readyState === 'ended'))).toBe(true);
     expect(errors).toEqual([]);
   } finally { await peerContext.close(); }
@@ -176,7 +176,7 @@ test('live sixteen-profile matrix changes only its source and high screen sends 
 test('1440p60 starts from a saved preference and a rejected screen change restores its motion hint', async ({ page, context }) => {
   test.setTimeout(60_000); await context.grantPermissions(['microphone', 'camera']);
   await setup(page); await join(page); await screen(page).selectOption('ultra');
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await page.reload(); await join(page);
   await expect(screen(page)).toHaveValue('ultra');
   await startScreenShare(page);
@@ -186,24 +186,24 @@ test('1440p60 starts from a saved preference and a rejected screen change restor
   expect(before.encoding).toMatchObject({ maxBitrate: 12_000_000, maxFramerate: 60 });
   expect(before.contentHint).toBe('motion');
   await page.evaluate(() => { window.qualityFixture.failConstraints = 1; });
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   await screen(page).selectOption('high');
   await expect(page.getByText('Quality could not be changed. The previous setting is kept. Try again.', { exact: true })).toBeVisible();
   await expect(screen(page)).toHaveValue('ultra');
   const after = (await sources(page)).screen!;
   expect(after.id).toBe(before.id); expect(after.state).toBe('live');
   expect(after.contentHint).toBe('motion'); expect(after.settings).toEqual(before.settings);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('constraint rollback and explicit publication recovery preserve the unrelated screen', async ({ page, context }) => {
   test.setTimeout(60_000); await context.grantPermissions(['microphone', 'camera']); await setup(page); await join(page);
-  await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
   await startScreenShare(page);
   await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
   const before = await sources(page);
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   await page.evaluate(() => { window.qualityFixture.failConstraints = 1; }); await camera(page).click();
   await expect(page.getByText('Quality could not be changed. The previous setting is kept. Try again.', { exact: true })).toBeVisible();
   await expect(camera(page)).not.toBeChecked(); await expect(camera(page)).toBeEnabled();
@@ -213,12 +213,12 @@ test('constraint rollback and explicit publication recovery preserve the unrelat
   await expect(camera(page)).not.toBeChecked(); await expect(camera(page)).toBeEnabled();
   expect((await sources(page)).camera!.state).toBe('ended');
   expect((await sources(page)).screen!.id).toBe(before.screen!.id); expect((await sources(page)).screen!.state).toBe('live');
-  await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   await camera(page).click(); await expect(camera(page)).toBeChecked(); await expect(camera(page)).toBeEnabled();
   expect((await sources(page)).camera!.encoding!.maxBitrate).toBe(150_000);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('leaving while a quality change is pending stops capture and discards the late result', async ({ page, context }) => {
@@ -226,10 +226,10 @@ test('leaving while a quality change is pending stops capture and discards the l
   await startScreenShare(page);
   await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled();
   await page.evaluate(() => { window.qualityFixture.hold = true; });
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   await screen(page).selectOption('ultra');
   await expect(page.getByText('Applying media quality…', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Voice controls', exact: true })).toHaveCount(0);
   await page.evaluate(() => { window.qualityFixture.hold = false; window.qualityFixture.release!(); });
   await expect.poll(() => page.evaluate(() => window.qualityFixture.screen.every(track => track.readyState === 'ended'))).toBe(true);
@@ -238,19 +238,19 @@ test('leaving while a quality change is pending stops capture and discards the l
 
 for (const action of ['mute', 'deafen'] as const) test(`${action} stays immediate during an in-flight microphone quality change`, async ({ page }) => {
   await setup(page); await join(page);
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
-  await audioSettings(page);
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await audioSettings(page, 'Streaming');
   await expect(audio(page)).toBeEnabled();
   await page.evaluate(() => { window.qualityFixture.holdOffer = true; });
   await audio(page).click();
   await expect.poll(() => page.evaluate(() => !!window.qualityFixture.release)).toBe(true);
-  await page.getByRole('button', { name: action === 'mute' ? 'Mute microphone' : 'Deafen', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: action === 'mute' ? 'Mute microphone' : 'Deafen', exact: true }).click();
   expect(await page.evaluate(() => window.qualityFixture.mic.at(-1)!.enabled)).toBe(false);
   await page.evaluate(() => { window.qualityFixture.holdOffer = false; window.qualityFixture.release!(); });
-  await audioSettings(page);
+  await audioSettings(page, 'Streaming');
   await expect(audio(page)).toBeEnabled(); await expect(audio(page)).toBeChecked();
   expect(await page.evaluate(() => window.qualityFixture.mic.at(-1)!.enabled)).toBe(false);
   expect(await page.evaluate(() => window.qualityFixture.mic.length)).toBe(1);
   await expect(page.getByRole('region', { name: 'Voice controls', exact: true })).toContainText(action === 'mute' ? 'Connected · Muted' : 'Deafened');
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });

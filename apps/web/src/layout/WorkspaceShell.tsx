@@ -12,6 +12,7 @@ import { PersistentVoiceVideo, VoiceDock } from '../features/voice/VoicePanel';
 import { useI18n } from '../i18n/LocaleContext';
 import { WorkspaceHeaderTarget } from './WorkspaceHeader';
 import { UserPanel } from './UserPanel';
+import { SettingsProvider } from '../features/settings/SettingsWindow';
 import { initials, lastChannelKey } from './workspaceNames';
 import { CommunityMenu } from './CommunityMenu';
 import { ChannelList } from './ChannelList';
@@ -91,7 +92,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       {mobile && account}
     </aside>
   </>;
-  return <ConnectionRecovery.Provider value={interrupted}><WorkspaceHeaderTarget.Provider value={headerTarget}><div className="workspace-shell">
+  return <ConnectionRecovery.Provider value={interrupted}><WorkspaceHeaderTarget.Provider value={headerTarget}><SettingsProvider user={user}><div className="workspace-shell">
     <a className="skip-link" href="#main">{t('Skip to content')}</a>
     {mobile ? <dialog ref={drawer} className="workspace-drawer" aria-label={t('Workspace navigation')} onClick={event => {
       if (event.target instanceof Element && event.target.closest('a')) drawer.current?.close();
@@ -109,5 +110,5 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       setRecovering(true);
       void session.refetch().then(result => { if (!result.error) return client.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' }); }).finally(() => setRecovering(false));
     }}>{t(recovering ? 'Checking…' : 'Restore connection')}</button></section>}<div className="main-body"><main key={location.pathname} id="main" className={voiceRoom ? 'voice-main' : channel ? 'conversation-main' : location.pathname.startsWith('/messages') ? 'direct-main' : undefined} tabIndex={-1}>{children}</main>{textChannel && current && user && membersOpen && <MemberList key={textChannel.id} community={current} channel={textChannel.id} user={user} />}</div><PersistentVoiceVideo /></div>
-  </div></WorkspaceHeaderTarget.Provider></ConnectionRecovery.Provider>;
+  </div></SettingsProvider></WorkspaceHeaderTarget.Provider></ConnectionRecovery.Provider>;
 }

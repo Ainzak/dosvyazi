@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
-import { Headphones, HeadphoneOff, Mic, MicOff } from 'lucide-react';
+import { Headphones, HeadphoneOff, Mic, MicOff, Settings } from 'lucide-react';
 import type { UserProfile } from '../api/accounts';
 import { useVoiceClient } from '../features/voice/VoiceContext';
 import { useI18n } from '../i18n/LocaleContext';
-import { AccountOptions } from './AccountOptions';
+import { useSettings } from '../features/settings/SettingsContext';
 import { initials } from './workspaceNames';
 
 /** Bottom-left panel: who you are, plus mic and deafen that work before and during voice. */
@@ -12,6 +12,7 @@ import { initials } from './workspaceNames';
 export function UserPanel({ user, audio = 'always' }: { user: UserProfile | null | undefined; audio?: 'always' | 'outside-voice' }) {
   const { t } = useI18n();
   const client = useVoiceClient();
+  const settings = useSettings();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const inVoice = !!(state.community || state.call);
   const connected = inVoice && state.status === 'Connected';
@@ -31,6 +32,6 @@ export function UserPanel({ user, audio = 'always' }: { user: UserProfile | null
       <button className={`icon-button${deafened ? ' is-muted' : ''}`} aria-label={deafenLabel} title={deafenLabel} aria-pressed={deafened}
         disabled={deafenBusy} onClick={() => void client.preferDeafen(!deafened)}>{deafened ? <HeadphoneOff size={18} aria-hidden="true" /> : <Headphones size={18} aria-hidden="true" />}</button>
     </div>}
-    <AccountOptions />
+    <button className="icon-button user-settings-button" aria-label={t('User settings')} title={t('User settings')} aria-haspopup="dialog" aria-expanded={settings.section !== null} onClick={() => settings.open()}><Settings size={18} aria-hidden="true" /></button>
   </div>;
 }

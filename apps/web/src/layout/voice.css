@@ -1,5 +1,4 @@
 .voice-room-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
-.voice-settings[popover] { margin: 0; top: auto; right: auto; color: var(--dv-text); }
 .screen-share-dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
 .screen-share-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
 .screen-share-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; background: var(--dv-accent-surface); color: var(--dv-accent); border-radius: 10px; }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createInvitation, audioSettings, communityOverview, joinVoice, workspaceLink, changeLanguage } from './workspace-navigation';
+import { createInvitation, audioSettings, communityOverview, joinVoice, workspaceLink, changeLanguage, closeSettings, settingsSection } from './workspace-navigation';
 
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } });
 declare global { interface Window { usabilityFixture: { raw: MediaStreamTrack[]; outputs: MediaStreamTrack[]; gains: GainNode[]; holdCapture: boolean; holdOffer: boolean; fail: string; releases: (() => void)[]; pcs: RTCPeerConnection[] } } }
@@ -80,7 +80,7 @@ test('pre-call check is explicit, local, audible only by choice and ends when jo
   expect(joins).toBe(0); await changeLanguage(page, 'ru');
   await page.screenshot({ path: info.outputPath('microphone-check-ru.png'), fullPage: true });
   await changeLanguage(page, 'en'); await joined(page); await expect.poll(() => allStopped(page)).toBe(true);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 for (const action of ['stop', 'navigation'] as const) test(`late local microphone capture is discarded after ${action}`, async ({ page }) => {
@@ -126,10 +126,10 @@ test('push-to-talk ignores editing, gates release/focus loss, persists mode and 
   expect(await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); return window.usabilityFixture.outputs.every(track => !track.enabled); })).toBe(true);
   await expect.poll(() => gateValue(page)).toBe(0); await page.keyboard.up('KeyV'); await page.evaluate(() => Reflect.deleteProperty(document, 'hidden'));
   await page.keyboard.down('KeyV'); await expect.poll(() => gateValue(page)).toBe(1);
-  await page.getByRole('button', { name: 'Deafen', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Deafen', exact: true }).click();
   expect(await page.evaluate(() => window.usabilityFixture.outputs.every(track => !track.enabled))).toBe(true);
   await expect.poll(() => gateValue(page)).toBe(0); await page.keyboard.up('KeyV');
-  await page.getByRole('button', { name: 'Undeafen', exact: true }).click(); await expect(hold(page)).toHaveAttribute('aria-pressed', 'false');
+  await closeSettings(page); await page.getByRole('button', { name: 'Undeafen', exact: true }).click(); await expect(hold(page)).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => window.usabilityFixture.raw.at(-1)!.id)).toBe(id);
   await audioSettings(page); await page.getByLabel('Push-to-talk key', { exact: true }).selectOption('KeyB');
   await page.getByRole('button', { name: 'Close settings', exact: true }).click(); await hold(page).focus();
@@ -140,7 +140,7 @@ test('push-to-talk ignores editing, gates release/focus loss, persists mode and 
   await page.getByLabel('Клавиша передачи голоса', { exact: true }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('push-to-talk-ru.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click(); await expect.poll(() => allStopped(page)).toBe(true);
+  await closeSettings(page); await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click(); await expect.poll(() => allStopped(page)).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('dosvyazi-push-to-talk'))).toBe('true');
 });
 
@@ -149,14 +149,14 @@ for (const phase of ['capture', 'offer'] as const) for (const action of ['releas
   await page.evaluate(phase => { window.usabilityFixture.holdCapture = phase === 'capture'; window.usabilityFixture.holdOffer = phase === 'offer'; }, phase);
   await hold(page).focus(); await page.keyboard.down('KeyV');
   await expect.poll(() => page.evaluate(() => window.usabilityFixture.releases.length)).toBeGreaterThan(0);
-  if (action === 'leave') await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  if (action === 'leave') { await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); }
   await page.keyboard.up('KeyV'); await expect.poll(() => gateValue(page)).toBe(0);
   await releaseFixtures(page);
   if (action === 'leave') { await expect.poll(() => allStopped(page)).toBe(true); await expect(hold(page)).toHaveCount(0); return; }
   await expect(hold(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toHaveAttribute('aria-pressed', 'false');
   if (phase === 'capture') await expect.poll(() => allStopped(page)).toBe(true);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await expect.poll(() => allStopped(page)).toBe(true);
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await expect.poll(() => allStopped(page)).toBe(true);
 });
 
 test('hold button supports mouse/touch and denial recovery without enabling continuous audio', async ({ page, context }, info) => {
@@ -173,7 +173,7 @@ test('hold button supports mouse/touch and denial recovery without enabling cont
   await page.keyboard.press('v'); await expect.poll(() => gateValue(page)).toBe(1);
   if (info.project.name === 'mobile') await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await page.mouse.up();
   await expect.poll(() => gateValue(page)).toBe(0);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await expect.poll(() => allStopped(page)).toBe(true);
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await expect.poll(() => allStopped(page)).toBe(true);
 });
 
 test('individual level and mute combine with master volume and survive deafen and a new audio publication', async ({ page, browser }, info) => {
@@ -181,15 +181,15 @@ test('individual level and mute combine with master volume and survive deafen an
   const otherContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()!, permissions: ['microphone'] });
   try {
     const peer = await otherContext.newPage(); await register(peer, 'Level receiver'); await peer.goto('/communities'); await peer.getByLabel('Invitation code', { exact: true }).fill(code); await peer.getByRole('button', { name: 'Join community', exact: true }).click();
-    await joined(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await joined(peer); await audioSettings(peer);
+    await joined(page); await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await joined(peer); await audioSettings(peer);
     const slider = peer.getByRole('slider', { name: `${speakerName} playback volume`, exact: true });
     await slider.focus(); await slider.press('Home'); for (let i = 0; i < 50; i++) await slider.press('ArrowRight');
     const master = peer.getByRole('slider', { name: 'Output volume', exact: true }); await master.focus(); await master.press('End'); for (let i = 0; i < 20; i++) await master.press('ArrowLeft');
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.length > 0 && elements.every(e => Math.abs((e as HTMLAudioElement).volume - .4) < .0001))).toBe(true);
     await peer.getByRole('checkbox', { name: `Mute ${speakerName} for me`, exact: true }).check();
-    await peer.getByRole('button', { name: 'Deafen', exact: true }).click(); await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Deafen', exact: true }).click(); await closeSettings(peer); await peer.getByRole('button', { name: 'Undeafen', exact: true }).click();
     expect(await peer.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).muted))).toBe(true);
-    await audioSettings(page); await page.getByRole('checkbox', { name: 'Reduce audio quality', exact: true }).click();
+    await audioSettings(page, 'Streaming'); await page.getByRole('checkbox', { name: 'Reduce audio quality', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: 'Reduce audio quality', exact: true })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'Reduce audio quality', exact: true })).toBeEnabled();
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.length > 0 && elements.every(e => (e as HTMLAudioElement).muted && Math.abs((e as HTMLAudioElement).volume - .4) < .0001))).toBe(true);
@@ -197,6 +197,7 @@ test('individual level and mute combine with master volume and survive deafen an
     await slider.scrollIntoViewIfNeeded(); expect(await peer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await peer.screenshot({ path: info.outputPath('participant-level-long-name.png'), fullPage: true });
     await expect.poll(() => peer.locator('audio').evaluateAll(elements => elements.every(e => !(e as HTMLAudioElement).muted))).toBe(true);
+    await settingsSection(page, 'Voice & Video');
     await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check();
     await expect(page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Close settings', exact: true }).click(); await hold(page).focus();
@@ -207,9 +208,9 @@ test('individual level and mute combine with master volume and survive deafen an
     await audioSettings(page); await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).uncheck();
     await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
     await expect.poll(() => allStopped(page)).toBe(true);
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect.poll(() => receivedSignal(peer), { timeout: 10_000 }).toBeGreaterThan(.001);
-    await peer.getByRole('button', { name: 'Leave voice', exact: true }).click(); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Leave voice', exact: true }).click(); await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await otherContext.close(); }
 });
 
@@ -234,6 +235,6 @@ test('Speak revocation closes a held PTT source and restored permission still ne
     expect((await page.request.put(root + '/access', { headers: { 'X-CSRF-TOKEN': csrf.requestToken }, data: { clientRequestId: crypto.randomUUID(), policy: restoredPolicy } })).status()).toBe(200);
     await expect(hold(peer)).toBeEnabled({ timeout: 25_000 }); await expect(hold(peer)).toHaveAttribute('aria-pressed', 'false');
     expect(await allStopped(peer)).toBe(true);
-    await peer.getByRole('button', { name: 'Leave voice', exact: true }).click(); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Leave voice', exact: true }).click(); await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await other.close(); }
 });

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { audioSettings, joinVoice } from './workspace-navigation';
+import { audioSettings, joinVoice, closeSettings } from './workspace-navigation';
 
 async function setup(page: Page) {
   await page.goto('/register');
@@ -30,7 +30,7 @@ test('input volume scales the outgoing microphone, is limited, persists per devi
   await setup(page);
   await joinVoice(page);
   await expect(dock(page)).toContainText('Connected · Muted', { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
   await expect(dock(page)).toContainText('Microphone on', { timeout: 15_000 });
   await audioSettings(page);
   await expect(slider(page)).toHaveValue('100');
@@ -71,7 +71,7 @@ test('input volume scales the outgoing microphone, is limited, persists per devi
 
   // Saved for this input device.
   expect(await page.evaluate(() => localStorage.getItem('dosvyazi-input-gain:default'))).toBe('200');
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await expect(dock(page)).toHaveCount(0, { timeout: 15_000 });
   await page.reload();
   await joinVoice(page);

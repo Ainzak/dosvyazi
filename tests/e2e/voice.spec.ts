@@ -1,4 +1,4 @@
-import { createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted } from './workspace-navigation';
+import { createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted, closeSettings } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +55,7 @@ test('Speak revocation rotates live audio, rejoins listen-only, and Connect/View
     const oldResponse = member.waitForResponse(response => response.url().endsWith('/voice/join') && response.request().method() === 'POST');
     await joinVoice(member); const old: VoiceJoin = await (await oldResponse).json();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
-    await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect.poll(() => receivedEnergy(page), { timeout: 15000 }).toBeGreaterThan(0.001);
     async function deny(bits: number) {
       const policy = await (await page.request.get(root + '/access')).json() as components['schemas']['AccessPolicy'];
@@ -69,9 +69,9 @@ test('Speak revocation rotates live audio, rejoins listen-only, and Connect/View
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted', { timeout: 20000 });
     await expect(member.locator('.voice-participants li').filter({ hasText: 'Voice policy peer' })).toContainText('Listen only', { timeout: 12000 });
     await expect(member.getByRole('button', { name: 'Enable microphone', exact: true })).toBeDisabled();
-    await member.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Deafened');
-    await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).not.toContainText('Deafened');
     await expect(member.getByRole('button', { name: 'Enable microphone', exact: true })).toBeDisabled();
     await expect.poll(() => receivedEnergy(page)).toBeLessThan(0.001);
@@ -111,7 +111,7 @@ test('members receive audio, keep voice through text navigation, mute/deafen and
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted');
     await joinVoice(member);
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted');
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
     await expect.poll(() => receivedEnergy(member), { timeout: 15_000 }).toBeGreaterThan(0.001);
     const ownerRow = member.locator('.voice-participants li').filter({ hasText: 'Voice owner' });
@@ -125,9 +125,9 @@ test('members receive audio, keep voice through text navigation, mute/deafen and
     await expect.poll(() => receivedEnergy(member)).toBeGreaterThan(0.001);
     await expect(page.getByRole('button', { name: 'Enable playback', exact: true })).toHaveCount(0);
     // Deafen restores the previous microphone intent, including an enabled mic.
-    await page.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Deafened');
-    await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
     await expect.poll(() => receivedEnergy(member)).toBeGreaterThan(0.001);
     await expect(member.getByText('2 in voice', { exact: true })).toBeVisible();
@@ -135,35 +135,34 @@ test('members receive audio, keep voice through text navigation, mute/deafen and
     await expect(page.getByRole('heading', { name: '#general' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Microphone on');
     await expect.poll(() => receivedEnergy(member)).toBeGreaterThan(0.001);
-    await member.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Deafened');
     expect(await member.locator('audio').evaluateAll(items => items.every(item => (item as HTMLMediaElement).muted))).toBe(true);
-    await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await expect(member.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Mute microphone', exact: true }).click();
     await expect.poll(() => receivedEnergy(member)).toBeLessThan(0.001);
     await expect(ownerRow.getByLabel('Microphone muted', { exact: true })).toBeVisible();
     await audioSettings(member);
-    await member.getByText('Media devices', { exact: true }).click();
-    expect(await member.getByLabel('Microphone device').isEnabled()).toBe(true);
+        expect(await member.getByLabel('Microphone device').isEnabled()).toBe(true);
     const input = await member.getByLabel('Microphone device').locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).find(value => value !== 'default'));
     expect(input).toBeTruthy();
     await member.getByLabel('Microphone device').selectOption(input!);
     await expect(member.getByLabel('Microphone device')).toHaveValue(input!);
-    await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect.poll(() => receivedEnergy(page)).toBeGreaterThan(0.001);
-    await member.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Mute microphone', exact: true }).click();
     await context.setOffline(true);
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Offline');
     await context.setOffline(false);
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted', { timeout: 20_000 });
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await member.screenshot({ path: info.outputPath('voice-connected.png'), fullPage: true });
-    await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toHaveCount(0);
     await expect(member.locator('audio')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Voice controls' })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { await context.close(); }
@@ -211,7 +210,7 @@ test('microphone denial remains muted and account change clears voice', async ({
   await register(page, 'Denied microphone'); await create(page);
   await joinVoice(page);
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted');
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Microphone access is blocked.');
   await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
   await workspaceLink(page, 'My account');
@@ -247,7 +246,7 @@ test('completed ban rotates current audio away from a replayed old grant', async
     }, { timeout: 15_000 }).toBe(true);
     await joinVoice(page);
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     const attacker = await context.newPage(); await attacker.goto('/about');
     await attacker.addScriptTag({ path: livekitSdkFile });
     const observed = await attacker.evaluate(async grant => {
@@ -265,7 +264,7 @@ test('completed ban rotates current audio away from a replayed old grant', async
     // expose an authorized current-generation peer, even before cleanup kicks in.
     expect(observed.remoteCount).toBe(0);
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Microphone on');
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await context.close(); }
 });
 
@@ -283,7 +282,7 @@ test('lost join response retries the same request and reconnects automatically',
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected · Muted', { timeout: 20_000 });
   expect(requests.length).toBeGreaterThanOrEqual(2); expect(new Set(requests).size).toBe(1);
   await expect(page.getByText('1 in voice', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('moderator disconnect requires explicit rejoin, Russian persists and long names never overlap controls', async ({ page, browser }, info) => {
@@ -300,7 +299,7 @@ test('moderator disconnect requires explicit rejoin, Russian persists and long n
     await joinVoice(page);
     await joinVoice(member);
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
-    await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(member.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
     const beforeSwitch = joins;
     await changeLanguage(member, 'ru');
@@ -327,8 +326,8 @@ test('moderator disconnect requires explicit rejoin, Russian persists and long n
     await preferJoinMuted(member, true, true);
     await member.getByRole('button', { name: 'Войти в голосовой канал', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Управление голосом' })).toContainText('Подключено · Микрофон выключен');
-    await member.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await context.close(); }
 });
 
@@ -344,7 +343,7 @@ test('kick and invitation rejoin use a fresh voice grant and output volume survi
     const ids: string[] = [];
     member.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/voice/join')) ids.push((request.postDataJSON() as { clientRequestId: string }).clientRequestId); });
     await joinVoice(page);
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await joinVoice(member);
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
     await expect.poll(() => member.locator('audio').count()).toBeGreaterThan(0);
@@ -353,9 +352,9 @@ test('kick and invitation rejoin use a fresh voice grant and output volume survi
     await slider.focus(); await slider.press('Home'); for (let i = 0; i < 25; i++) await slider.press('ArrowRight');
     await expect(slider).toHaveValue('25');
     await expect.poll(() => member.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).volume === 0.25))).toBe(true);
-    await member.getByRole('button', { name: 'Deafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Deafen', exact: true }).click();
     await expect.poll(() => member.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).muted))).toBe(true);
-    await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await audioSettings(member);
     await expect(slider).toHaveValue('25');
     await communityOverview(page); await page.getByRole('button', { name: 'Remove Kick peer', exact: true }).click();
@@ -375,7 +374,7 @@ test('kick and invitation rejoin use a fresh voice grant and output volume survi
     await expect.poll(() => member.locator('audio').evaluateAll(elements => elements.every(e => (e as HTMLAudioElement).volume === 0.25))).toBe(true);
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await member.screenshot({ path: info.outputPath('voice-volume.png'), fullPage: true });
-    await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
     let attempts = 0;
     await member.route('**/voice/join', async route => { attempts++; await route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ title: 'This voice request expired or changed. Start a new join.', code: 'voice_join_stale' }) }); });
     await joinVoice(member);
@@ -392,10 +391,10 @@ test('kick and invitation rejoin use a fresh voice grant and output volume survi
       const state: { status: string; controlUnavailable: boolean } = await response.json();
       return state.status === 'Ready' && !state.controlUnavailable;
     }, { timeout: 20_000 }).toBe(true);
-    await member.getByRole('button', { name: 'Reconnect voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Reconnect voice', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
-    await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await context.close(); }
 });
 
@@ -423,7 +422,7 @@ test('a transition 409 keeps voice pending and automatically joins after readine
   await retry;
   await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
   expect(attempts).toBe(2);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
 });
 
 test('blocked playback explains remote audio and the retry reports success', async ({ page, browser }) => {
@@ -443,7 +442,7 @@ test('blocked playback explains remote audio and the retry reports success', asy
     await member.getByLabel('Invitation code', { exact: true }).fill(code); await member.getByRole('button', { name: 'Join community', exact: true }).click();
     await joinVoice(page);
     await joinVoice(member);
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(member.getByRole('button', { name: 'Allow audio playback', exact: true })).toBeVisible();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('This does not play your own microphone.');
     await member.getByRole('button', { name: 'Allow audio playback', exact: true }).click();
@@ -453,8 +452,8 @@ test('blocked playback explains remote audio and the retry reports success', asy
     await expect(member.getByRole('button', { name: 'Allow audio playback', exact: true })).toHaveCount(0);
     await expect(member.getByRole('alert')).toHaveCount(0);
     await expect.poll(() => receivedEnergy(member), { timeout: 15_000 }).toBeGreaterThan(0.001);
-    await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(member); await member.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   } finally { await context.close(); }
 });
 
@@ -484,8 +483,8 @@ for (const [failure, message] of [
     await register(page, 'Microphone recovery'); await create(page); await joinVoice(page);
     const dock = page.getByRole('region', { name: 'Voice controls', exact: true });
     await expect(dock).toContainText('Connected', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(dock.getByRole('alert')).toContainText(message);
     await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
@@ -495,18 +494,17 @@ for (const [failure, message] of [
     await page.screenshot({ path: info.outputPath(`microphone-${failure}-ru.png`), fullPage: true });
     await changeLanguage(page, 'en');
     await audioSettings(page);
-    await page.getByText('Media devices', { exact: true }).click();
-    const devices = page.getByLabel('Microphone device', { exact: true });
+        const devices = page.getByLabel('Microphone device', { exact: true });
     const alternative = await devices.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).find(value => value !== 'default'));
     expect(alternative).toBeTruthy();
     await page.evaluate(() => { (window as unknown as { microphoneTest: { failure: string } }).microphoneTest.failure = 'none'; });
     await devices.selectOption(alternative!);
     await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
     await expect(dock.getByRole('alert')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { microphoneTest: { tracks: MediaStreamTrack[] } }).microphoneTest.tracks.at(-1)?.readyState)).toBe('live');
     await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   });
 }

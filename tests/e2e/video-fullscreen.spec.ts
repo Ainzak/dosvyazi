@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createInvitation, startScreenShare, changeLanguage, joinVoice } from './workspace-navigation';
+import { createInvitation, startScreenShare, changeLanguage, joinVoice, closeSettings } from './workspace-navigation';
 
 async function register(page: Page, name: string) {
   await page.goto('/register');
@@ -63,7 +63,7 @@ test('remote screen fullscreen preserves media and voice through native exit, fa
     expect(await video.getAttribute('data-fullscreen-probe')).toBe('retained');
     expect(await video.evaluate(e => ((e as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]!.id)).toBe(track);
     expect(joins).toBe(1);
-    await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+    await closeSettings(page); await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
     await expect(peer.getByRole('dialog')).toHaveCount(0);
     await expect(peer.getByRole('region', { name: 'Управление голосом', exact: true })).toContainText('Подключено');
     expect(joins).toBe(1);

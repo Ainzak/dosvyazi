@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { ConnectionCounter } from '../../apps/web/src/features/voice/connectionStats';
 import { screenIntent } from '../../apps/web/src/features/voice/mediaQuality';
-import { createInvitation, audioSettings, changeLanguage, communityOverview, joinVoice, startScreenShare } from './workspace-navigation';
+import { createInvitation, audioSettings, changeLanguage, communityOverview, joinVoice, startScreenShare, closeSettings, settingsSection } from './workspace-navigation';
 
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream=device-count=4,fps=60', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } });
 declare global { interface Window { motionFixture: { mic: MediaStreamTrack[]; camera: MediaStreamTrack[]; screen: MediaStreamTrack[]; pcs: RTCPeerConnection[]; reject: boolean; ignore: boolean; hold: boolean; releases: (() => void)[] } } }
@@ -36,7 +36,7 @@ async function setup(page: Page) {
   await register(page, 'Motion owner'); await page.goto('/communities'); await page.getByLabel('Community name', { exact: true }).fill('Motion crew'); await page.getByRole('button', { name: 'Create community', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Motion crew', exact: true })).toBeVisible();
 }
 async function joined(page: Page) { await joinVoice(page); await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 20_000 }); }
-async function priority(page: Page, value: string) { await audioSettings(page); const select = page.getByLabel('Screen content priority', { exact: true }); await select.selectOption(value); await expect(select).toBeEnabled(); }
+async function priority(page: Page, value: string) { await audioSettings(page, 'Streaming'); const select = page.getByLabel('Screen content priority', { exact: true }); await select.selectOption(value); await expect(select).toBeEnabled(); }
 const state = (page: Page) => page.evaluate(() => {
   const f = window.motionFixture, track = f.screen.at(-1), sender = f.pcs.flatMap(pc => pc.getSenders()).find(sender => sender.track === track), parameters = sender?.getParameters();
   return { id: track?.id, hint: track?.contentHint, ready: track?.readyState, settings: track?.getSettings(), preference: parameters?.degradationPreference, encoding: parameters?.encodings[0], peers: f.pcs.length, microphone: f.mic.at(-1)?.id, camera: f.camera.at(-1)?.id };
@@ -72,7 +72,7 @@ test('screen priority changes on the same capture and sender while the SFU recei
     const peer = await other.newPage(); await register(peer, 'Motion receiver'); await peer.goto('/communities'); await peer.getByLabel('Invitation code', { exact: true }).fill(code); await peer.getByRole('button', { name: 'Join community', exact: true }).click(); await joined(peer); await joined(page);
     await priority(page, 'motion'); expect(await page.evaluate(() => window.motionFixture.screen.length)).toBe(0);
     await page.getByLabel('Screen-sharing quality', { exact: true }).selectOption('high'); await expect(page.getByLabel('Screen-sharing quality', { exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Enable camera', exact: true }).click(); await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
+    await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled(); await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click(); await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
     await startScreenShare(page); await expect.poll(async () => (await state(page)).preference).toBe('maintain-framerate');
     const original = await state(page); expect(original.hint).toBe('motion'); expect(original.settings).toMatchObject({ width: 1920, height: 1080, frameRate: 30 }); expect(original.encoding).toMatchObject({ maxBitrate: 4_000_000, maxFramerate: 30 }); await expect.poll(() => frames(peer, 'inbound-rtp')).toBeGreaterThan(0);
     const before = await frames(peer, 'inbound-rtp'); await priority(page, 'detail'); await expect.poll(async () => (await state(page)).preference).toBe('maintain-resolution'); const detail = await state(page);
@@ -82,8 +82,8 @@ test('screen priority changes on the same capture and sender while the SFU recei
     const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Save connection report', exact: true }).click(); const file = await download; const stream = (await file.createReadStream())!; let text = ''; for await (const chunk of stream) text += chunk.toString();
     const data = JSON.parse(text) as { version: number; screenContent: string; connection: { videos: { processingMsPerFrame: number | null; captureFps: number | null; fps: number | null }[] } }; expect(data.version).toBe(2); expect(data.screenContent).toBe('motion'); expect(data.connection.videos.some(v => v.processingMsPerFrame !== null && v.processingMsPerFrame > 0 && v.fps !== null && v.fps > 0 && v.captureFps !== null && v.captureFps > 0)).toBe(true); expect(text).not.toMatch(/Motion owner|Motion receiver|candidate|sdp|accessToken|"id"|217\.149/);
     await writeFile(info.outputPath('safe-connection.json'), text);
-    await changeLanguage(page, 'ru'); await page.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click(); await page.getByLabel('Приоритет демонстрации', { exact: true }).scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath('screen-priority-ru.png'), fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click(); expect(await page.evaluate(() => localStorage.getItem('dosvyazi-screen-content'))).toBe('motion');
+    await changeLanguage(page, 'ru'); await page.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click(); await settingsSection(page, 'Трансляции'); await page.getByLabel('Приоритет демонстрации', { exact: true }).scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath('screen-priority-ru.png'), fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await closeSettings(page); await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click(); expect(await page.evaluate(() => localStorage.getItem('dosvyazi-screen-content'))).toBe('motion');
   } finally { await other.close(); }
 });
 
@@ -95,17 +95,17 @@ for (const failure of ['reject', 'ignore'] as const) test(`unconfirmed screen pr
 });
 
 test('saved priority survives reload and unsupported initial sender settings are explained without stopping the screen', async ({ page }) => {
-  await setup(page); await joined(page); await priority(page, 'motion'); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await page.reload(); await joined(page); await audioSettings(page);
+  await setup(page); await joined(page); await priority(page, 'motion'); await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await page.reload(); await joined(page); await audioSettings(page, 'Streaming');
   await expect(page.getByLabel('Screen content priority', { exact: true })).toHaveValue('motion'); expect(await page.evaluate(() => window.motionFixture.screen.length)).toBe(0);
-  await page.evaluate(() => { window.motionFixture.ignore = true; }); await startScreenShare(page); await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled(); await audioSettings(page);
+  await page.evaluate(() => { window.motionFixture.ignore = true; }); await startScreenShare(page); await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeEnabled(); await audioSettings(page, 'Streaming');
   await expect(page.getByText('Your browser could not confirm the selected screen priority. The screen is shared; actual motion and detail may differ.', { exact: true })).toBeVisible(); expect((await state(page)).ready).toBe('live');
   await page.evaluate(() => { window.motionFixture.ignore = false; }); await priority(page, 'detail'); await expect.poll(async () => (await state(page)).preference).toBe('maintain-resolution');
 });
 
 for (const action of ['stop', 'leave'] as const) test(`late screen parameters cannot restore capture or save preference after ${action}`, async ({ page }) => {
   await setup(page); await joined(page); await startScreenShare(page); await expect.poll(async () => (await state(page)).preference).toBe('maintain-resolution');
-  await page.evaluate(() => { window.motionFixture.hold = true; }); await audioSettings(page); await page.getByLabel('Screen content priority', { exact: true }).selectOption('motion'); await expect.poll(() => page.evaluate(() => window.motionFixture.releases.length)).toBe(1);
-  await page.getByRole('button', { name: action === 'stop' ? 'Stop sharing' : 'Leave voice', exact: true }).click(); await page.evaluate(() => { const f = window.motionFixture; f.hold = false; f.releases.splice(0).forEach(r => r()); });
+  await page.evaluate(() => { window.motionFixture.hold = true; }); await audioSettings(page, 'Streaming'); await page.getByLabel('Screen content priority', { exact: true }).selectOption('motion'); await expect.poll(() => page.evaluate(() => window.motionFixture.releases.length)).toBe(1);
+  await closeSettings(page); await page.getByRole('button', { name: action === 'stop' ? 'Stop sharing' : 'Leave voice', exact: true }).click(); await page.evaluate(() => { const f = window.motionFixture; f.hold = false; f.releases.splice(0).forEach(r => r()); });
   await expect.poll(() => page.evaluate(() => window.motionFixture.screen.every(t => t.readyState === 'ended'))).toBe(true); expect(await page.evaluate(() => localStorage.getItem('dosvyazi-screen-content'))).toBeNull();
-  if (action === 'stop') { await audioSettings(page); await expect(page.getByLabel('Screen content priority', { exact: true })).toBeEnabled(); await expect(page.getByLabel('Screen content priority', { exact: true })).toHaveValue('auto'); }
+  if (action === 'stop') { await audioSettings(page, 'Streaming'); await expect(page.getByLabel('Screen content priority', { exact: true })).toBeEnabled(); await expect(page.getByLabel('Screen content priority', { exact: true })).toHaveValue('auto'); }
 });

@@ -50,16 +50,43 @@ export async function closeWorkspaceNavigation(page: Page) {
   if (await page.getByRole('dialog', { name: /^(Workspace navigation|Навигация)$/ }).isVisible()) await page.keyboard.press('Escape');
 }
 
-export async function audioSettings(page: Page) {
-  const settings = page.getByRole('button', { name: 'Audio and sharing settings', exact: true });
-  // Native popover close is synchronous; its React toggle/ARIA update is queued.
-  // Observe actual visibility when reopening immediately after an outside action.
+export async function audioSettings(page: Page, section?: string | RegExp) {
+  // The call's sliders button opens full-screen settings on Voice & Video.
   const panel = page.locator('#voice-settings');
-  if (!await panel.isVisible()) await settings.click();
+  if (!await panel.isVisible()) await page.getByRole('button', { name: /^(Audio and sharing settings|Настройки звука и трансляции)$/ }).click();
+  await expect(panel).toBeVisible();
+  if (section) await settingsSection(page, section);
+}
+
+/** Switches the open settings window to a category (on phones via Back to the category list). */
+export async function settingsSection(page: Page, name: string | RegExp) {
+  const panel = page.locator('#voice-settings');
+  const item = panel.getByRole('navigation', { name: /^(Settings categories|Разделы настроек)$/ }).getByRole('button', { name, exact: true });
+  if (!await item.isVisible()) await panel.getByRole('button', { name: /^(Back to settings|Назад к настройкам)$/ }).click();
+  await item.click();
+  await expect(panel.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+}
+
+/** Opens settings from the bottom gear (inside the navigation drawer on phones). */
+export async function userSettings(page: Page) {
+  const panel = page.locator('#voice-settings');
+  if (await panel.isVisible()) return;
+  await openWorkspaceNavigation(page);
+  await page.getByRole('button', { name: /^(User settings|Настройки пользователя)$/ }).click();
   await expect(panel).toBeVisible();
 }
 
+/** Settings are modal like Discord's: close them before using the call dock. No-op when closed. */
+export async function closeSettings(scope: Page | Locator) {
+  const page = 'page' in scope && typeof scope.page === 'function' ? (scope as Locator).page() : scope as Page;
+  const panel = page.locator('#voice-settings');
+  if (!await panel.isVisible()) return;
+  await panel.getByRole('button', { name: /^(Close settings|Закрыть настройки)$/ }).click();
+  await expect(panel).toBeHidden();
+}
+
 export async function startScreenShare(page: Page, audio?: boolean) {
+  await closeSettings(page);
   await page.getByRole('button', { name: 'Share screen', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Share your screen', exact: true });
   if (audio !== undefined) await dialog.getByRole('checkbox', { name: 'Include screen audio when available', exact: true }).setChecked(audio);
@@ -130,10 +157,10 @@ export async function changeLanguage(page: Page, locale: 'en' | 'ru') {
   if (await language.isVisible()) { await language.click(); return; }
   const drawer = page.getByRole('dialog', { name: /^(Workspace navigation|Навигация)$/ });
   const wasOpen = await drawer.isVisible();
-  await openWorkspaceNavigation(page);
-  const options = page.getByRole('button', { name: /^(Account options|Настройки аккаунта)$/ });
-  await options.click();
+  await userSettings(page);
+  await settingsSection(page, /^(Language|Язык)$/);
   await language.click();
-  await options.press('Escape');
-  if (!wasOpen) await closeWorkspaceNavigation(page);
+  await page.locator('#voice-settings').getByRole('button', { name: /^(Close settings|Закрыть настройки)$/ }).click();
+  await expect(page.locator('#voice-settings')).toBeHidden();
+  if (!wasOpen && await drawer.isVisible()) await closeWorkspaceNavigation(page);
 }

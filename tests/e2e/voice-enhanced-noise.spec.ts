@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { createInvitation, audioSettings, changeLanguage, communityOverview, joinVoice } from './workspace-navigation';
+import { createInvitation, audioSettings, changeLanguage, communityOverview, joinVoice, closeSettings } from './workspace-navigation';
 
 declare global { interface Window { enhancedFixture: { raw: MediaStreamTrack[]; outputs: MediaStreamTrack[]; contexts: AudioContext[]; nodes: AudioWorkletNode[]; hold: boolean; holdOffer: boolean; holdModule: boolean; releases: (() => void)[]; fail: boolean; speech: GainNode | undefined } } }
 async function fixture(page: Page) {
@@ -71,7 +71,7 @@ test('RNNoise processes real worklet audio, retains a voiced signal, gates mute,
   page.on('response', r => { if (/rnnoise.*\.wasm/.test(r.url())) assets.push(r.status()); });
   await setup(page); await joined(page); expect(assets).toEqual([]); await enhanced(page);
   expect(await page.evaluate(() => window.enhancedFixture.raw.length)).toBe(0);
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
   await audioSettings(page);
   await expect(page.getByText('Enhanced noise processing is active.', { exact: true })).toBeVisible();
   await expect.poll(() => rms(page), { timeout: 15_000 }).toBeGreaterThan(.001);
@@ -80,27 +80,27 @@ test('RNNoise processes real worklet audio, retains a voiced signal, gates mute,
   const noise = await rms(page); expect(noise).toBeLessThan(voiced / 2);
   await writeFile(info.outputPath('synthetic-rms.json'), JSON.stringify({ voicedWithNoise: voiced, noiseOnly: noise, rawNoiseRms: .03 / Math.sqrt(12) }, null, 2));
   await info.attach('synthetic-rms.json', { body: JSON.stringify({ voicedWithNoise: voiced, noiseOnly: noise, rawNoiseRms: .03 / Math.sqrt(12), limitations: 'Synthetic harmonics and stationary noise; not human speech quality or whole-device CPU.' }), contentType: 'application/json' });
-  await page.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await expect.poll(() => rms(page)).toBeLessThan(.0001);
+  await closeSettings(page); await page.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await expect.poll(() => rms(page)).toBeLessThan(.0001);
   await expect.poll(() => page.evaluate(() => window.enhancedFixture.nodes[0]?.context.state)).toBe('suspended');
-  await audioSettings(page); await page.getByText('Media devices', { exact: true }).click(); const mic = page.getByLabel('Microphone device', { exact: true });
+  await audioSettings(page); const mic = page.getByLabel('Microphone device', { exact: true });
   await expect(mic).toBeEnabled(); await mic.selectOption({ index: 1 }); await expect.poll(() => stopped(page)).toBe(true);
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await page.evaluate(() => { window.enhancedFixture.speech!.gain.value = 1; });
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await page.evaluate(() => { window.enhancedFixture.speech!.gain.value = 1; });
   await expect.poll(() => rms(page)).toBeGreaterThan(.001);
   await audioSettings(page); await expect(page.getByLabel('Microphone device', { exact: true })).toBeDisabled();
   await changeLanguage(page, 'ru'); await page.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click(); await page.getByRole('checkbox', { name: 'Усиленное шумоподавление (RNNoise)', exact: true }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: info.outputPath('enhanced-ru.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click(); await expect.poll(() => stopped(page)).toBe(true);
+  await closeSettings(page); await page.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click(); await expect.poll(() => stopped(page)).toBe(true);
   await page.reload(); expect(await page.evaluate(() => localStorage.getItem('dosvyazi-enhanced-noise'))).toBe('true'); expect(assets).toEqual([200, 200]); expect(errors).toEqual([]);
 });
 
 for (const action of ['release', 'leave'] as const) test(`enhanced PTT ${action} during publication never opens or retains an ended publication`, async ({ page }) => {
   await setup(page); await joined(page); await enhanced(page); await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check(); await expect(page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-  await page.evaluate(() => { window.enhancedFixture.holdOffer = true; }); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV');
+  await page.evaluate(() => { window.enhancedFixture.holdOffer = true; }); await closeSettings(page); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV');
   await expect.poll(() => page.evaluate(() => window.enhancedFixture.releases.length)).toBe(1);
-  if (action === 'leave') await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); await page.keyboard.up('KeyV');
+  if (action === 'leave') { await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click(); } await page.keyboard.up('KeyV');
   await page.evaluate(() => { const f = window.enhancedFixture; f.holdOffer = false; f.releases.splice(0).forEach(r => r()); }); await expect.poll(() => stopped(page)).toBe(true);
   if (action === 'release') {
-    await expect(page.getByRole('button', { name: 'Hold to talk', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV');
+    await expect(page.getByRole('button', { name: 'Hold to talk', exact: true })).toBeEnabled(); await closeSettings(page); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV');
     await expect.poll(() => rms(page)).toBeGreaterThan(.001); await page.keyboard.up('KeyV'); await expect.poll(() => rms(page)).toBeLessThan(.0001);
   }
 });
@@ -108,20 +108,20 @@ for (const action of ['release', 'leave'] as const) test(`enhanced PTT ${action}
 test('stalled worklet loading is cancellable before capture and unsupported browsers retain the browser mode', async ({ page }) => {
   await setup(page); await joined(page); await enhanced(page);
   await page.evaluate(() => { window.enhancedFixture.holdModule = true; });
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect.poll(() => page.evaluate(() => window.enhancedFixture.releases.length)).toBe(1);
-  await page.getByRole('button', { name: 'Cancel microphone startup', exact: true }).click(); await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect.poll(() => page.evaluate(() => window.enhancedFixture.releases.length)).toBe(1);
+  await closeSettings(page); await page.getByRole('button', { name: 'Cancel microphone startup', exact: true }).click(); await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
   await page.evaluate(() => { const f = window.enhancedFixture; f.holdModule = false; f.releases.splice(0).forEach(r => r()); }); await expect.poll(() => stopped(page)).toBe(true); expect(await page.evaluate(() => window.enhancedFixture.raw.length)).toBe(0);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await page.addInitScript(() => { Object.defineProperty(window, 'WebAssembly', { configurable: true, value: undefined }); localStorage.setItem('dosvyazi-enhanced-noise', 'false'); });
   await page.reload(); await joined(page); await audioSettings(page); await expect(page.getByRole('checkbox', { name: 'Enhanced noise suppression (RNNoise)', exact: true })).toBeDisabled();
   await expect(page.getByText('Enhanced processing is unavailable in this browser.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
 });
 
 for (const action of ['cancel', 'deafen', 'leave'] as const) test(`enhanced late capture cannot reopen after ${action}`, async ({ page }) => {
   await setup(page); await joined(page); await enhanced(page); await page.evaluate(() => { window.enhancedFixture.hold = true; });
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect.poll(() => page.evaluate(() => window.enhancedFixture.releases.length)).toBe(1);
-  await page.getByRole('button', { name: action === 'cancel' ? 'Cancel microphone startup' : action === 'deafen' ? 'Deafen' : 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect.poll(() => page.evaluate(() => window.enhancedFixture.releases.length)).toBe(1);
+  await closeSettings(page); await page.getByRole('button', { name: action === 'cancel' ? 'Cancel microphone startup' : action === 'deafen' ? 'Deafen' : 'Leave voice', exact: true }).click();
   await page.evaluate(() => { window.enhancedFixture.releases.splice(0).forEach(r => r()); }); await expect.poll(() => stopped(page)).toBe(true);
   if (action !== 'leave') await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
@@ -129,12 +129,12 @@ for (const action of ['cancel', 'deafen', 'leave'] as const) test(`enhanced late
 test('broken processor assets and capture denial stay muted; explicit retry and processor failure recover safely', async ({ page }, info) => {
   await setup(page); await joined(page); await enhanced(page);
   await page.route('**/*rnnoise*.wasm', route => route.fulfill({ status: 200, body: 'invalid-wasm' }));
-  await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
   const error = page.getByText('Enhanced noise processing failed. Your microphone is muted. Enable it to retry or turn enhanced processing off.', { exact: true }).filter({ visible: true });
   await expect(error).toBeVisible(); expect(await page.evaluate(() => window.enhancedFixture.raw.length)).toBe(0); await expect.poll(() => stopped(page)).toBe(true);
-  await page.unroute('**/*rnnoise*.wasm'); await page.evaluate(() => { window.enhancedFixture.fail = true; }); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+  await page.unroute('**/*rnnoise*.wasm'); await page.evaluate(() => { window.enhancedFixture.fail = true; }); await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click();
   await expect(page.getByText('Microphone access is blocked. Allow it in your browser and system privacy settings, then try again.', { exact: true }).filter({ visible: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled();
-  await page.evaluate(() => { window.enhancedFixture.fail = false; }); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
+  await page.evaluate(() => { window.enhancedFixture.fail = false; }); await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
   await info.attach('processor-before-failure.json', { body: JSON.stringify(await page.evaluate(() => window.enhancedFixture.nodes.map(n => ({ context: n.context.state, handler: typeof n.onprocessorerror })))), contentType: 'application/json' });
   await page.evaluate(() => { const n = window.enhancedFixture.nodes.at(-1)!; n.dispatchEvent(new ErrorEvent('processorerror', { message: 'Synthetic processor failure' })); });
   await expect(page.getByText('Enhanced noise processing stopped. Your microphone is muted. Enable it to retry or turn enhanced processing off.', { exact: true }).filter({ visible: true })).toBeVisible(); await expect.poll(() => stopped(page)).toBe(true);
@@ -147,7 +147,7 @@ test('enhanced audio crosses the SFU while PTT release sends silence and source 
   try {
     const peer = await context.newPage(); await register(peer, 'Enhanced receiver'); await peer.goto('/communities'); await peer.getByLabel('Invitation code', { exact: true }).fill(code); await peer.getByRole('button', { name: 'Join community', exact: true }).click(); await joined(peer); await joined(page); await enhanced(page);
     await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check(); await expect(page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV'); await expect.poll(() => rms(peer, true), { timeout: 15_000 }).toBeGreaterThan(.001);
+    await closeSettings(page); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV'); await expect.poll(() => rms(peer, true), { timeout: 15_000 }).toBeGreaterThan(.001);
     await page.keyboard.up('KeyV'); await expect.poll(() => rms(peer, true)).toBeLessThan(.0001);
     await page.keyboard.down('KeyV'); await expect.poll(() => rms(peer, true)).toBeGreaterThan(.001);
     await page.evaluate(() => { const track = window.enhancedFixture.raw.at(-1)!; track.stop(); track.dispatchEvent(new Event('ended')); }); await page.keyboard.up('KeyV');
@@ -157,7 +157,7 @@ test('enhanced audio crosses the SFU while PTT release sends silence and source 
 
 test('enhanced PTT retry clears a capture error only after a new explicit hold', async ({ page }) => {
   await setup(page); await joined(page); await enhanced(page); await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check(); await expect(page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-  await page.evaluate(() => { window.enhancedFixture.fail = true; }); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV');
+  await page.evaluate(() => { window.enhancedFixture.fail = true; }); await closeSettings(page); await page.getByRole('button', { name: 'Hold to talk', exact: true }).focus(); await page.keyboard.down('KeyV');
   const error = page.getByText('Microphone access is blocked. Allow it in your browser and system privacy settings, then try again.', { exact: true }).filter({ visible: true });
   await expect(error).toBeVisible(); await page.keyboard.up('KeyV'); await expect.poll(() => stopped(page)).toBe(true);
   await page.evaluate(() => { window.enhancedFixture.fail = false; }); await expect(page.getByRole('button', { name: 'Hold to talk', exact: true })).toBeEnabled(); await page.keyboard.down('KeyV');

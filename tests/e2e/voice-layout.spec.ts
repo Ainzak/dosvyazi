@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { changeLanguage, audioSettings, workspaceLink, clickJoinVoice, viewVoiceChannel } from './workspace-navigation';
+import { changeLanguage, audioSettings, workspaceLink, clickJoinVoice, viewVoiceChannel, closeSettings } from './workspace-navigation';
 import { expectReadableText } from './readability';
 
 test('dedicated voice room preserves one muted session across navigation and exposes deliberate local video controls', async ({ page, context }, info) => {
@@ -30,24 +30,15 @@ test('dedicated voice room preserves one muted session across navigation and exp
   await expect(self).not.toContainText('Listen only');
   await expectReadableText(room);
   await page.screenshot({ path: info.outputPath('voice-room-muted.png'), fullPage: true });
-  const settings = page.getByRole('region', { name: 'Audio and sharing settings', exact: true });
+  // Settings open full screen on Voice & Video; Esc closes them and returns focus to the dock.
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   const settingsToggle = page.getByRole('button', { name: 'Audio and sharing settings', exact: true });
   await settingsToggle.click();
-  await settings.getByRole('heading', { name: 'Audio and sharing settings', exact: true }).click();
-  await expect(settings).toBeVisible();
-  await settingsToggle.click(); await expect(settings).not.toBeVisible();
-  await settingsToggle.click();
-  await settings.getByRole('button', { name: 'Close settings', exact: true }).press('Escape');
-  await expect(settings).not.toBeVisible(); await expect(settingsToggle).toBeFocused();
-  await settingsToggle.click();
-  await dock.locator('.voice-dock-heading').getByRole('link').click();
-  await expect(settings).not.toBeVisible();
-  await settingsToggle.click();
-  const microphone = dock.page().getByRole('button', { name: 'Enable microphone', exact: true });
-  await microphone.focus(); await microphone.press('Escape');
+  await expect(settings.getByRole('heading', { level: 2, name: 'Voice & Video', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(settings).not.toBeVisible(); await expect(settingsToggle).toBeFocused();
   await expect(dock).toContainText('Connected · Muted');
-  await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop camera', exact: true })).toBeEnabled();
   await expect(page.locator('.voice-videos video')).toHaveCount(0);
   const view = page.getByRole('button', { name: 'View shared video (1)', exact: true });
@@ -76,9 +67,9 @@ test('dedicated voice room preserves one muted session across navigation and exp
   await expect(page.getByRole('region', { name: 'Shared video', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Enable camera', exact: true })).toBeEnabled();
   await viewVoiceChannel(page);
-  await page.getByRole('button', { name: 'Deafen', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Deafen', exact: true }).click();
   await expect(room).toContainText('Deafened');
-  await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Undeafen', exact: true }).click();
   await changeLanguage(page, 'ru');
   await expect(page.getByRole('heading', { name: 'Голосовой канал', exact: true, level: 1 })).toBeVisible();
   const translatedParticipants = page.getByRole('region', { name: 'Голосовой канал', exact: true }).locator('.voice-participants');
@@ -91,7 +82,7 @@ test('dedicated voice room preserves one muted session across navigation and exp
   await audioSettings(page);
   await expect(page.getByRole('checkbox', { name: 'Noise suppression', exact: true })).toBeVisible();
   await page.keyboard.press('Escape'); expect(joins).toBe(1);
-  await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
+  await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   await expect(dock).toHaveCount(0);
 });
 
@@ -137,6 +128,6 @@ test('leaving from your participant row closes your session without moderator at
   expect(moderated).toBe(0);
   await expectReadableText(page.getByRole('region', { name: 'Голосовой канал', exact: true }));
   await page.screenshot({ path: info.outputPath('self-rejoined-ru.png'), fullPage: true });
-  await dock.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
+  await closeSettings(dock); await dock.getByRole('button', { name: 'Выйти из голосового канала', exact: true }).click();
   await expect(dock).toHaveCount(0);
 });
