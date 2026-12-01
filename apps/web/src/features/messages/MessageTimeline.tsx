@@ -2,6 +2,8 @@ import { HistoryWindowControls } from './HistoryWindowControls';
 import { ThreadActions } from '../threads/ThreadActions';
 import { listThreads, threadHref, threadKeys } from '../../api/threads';
 import { ImageSendOptions } from './ImageSendOptions';
+import { ClipboardImageDraft } from './ClipboardImageDraft';
+import { useComposerImagePaste, validComposerFile } from './composerAttachments';
 import { useHistoryWindow, captureMessageAnchor, restoreMessageAnchor } from './historyWindow';
 import { Bell, MessagesSquare, Reply, SendHorizontal } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -149,9 +151,23 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
     // while the mutation awaits history could briefly show a second pending row.
     request.current.confirmed = true;
     setDraft(''); setSticker(null); setReply(null); setMentions([]);
-    setFile(null); setVoiceFile(false); setFileError(null); if (fileInput.current) fileInput.current.value = '';
+    clearFile();
     await client.invalidateQueries({ queryKey: key });
   } });
+  function selectFile(next: File | null) {
+    const valid = validComposerFile(next);
+    setImageSelection(value => value + 1);
+    setFile(valid ? next : null); setSticker(null); setVoiceFile(false);
+    setFileError(valid ? null : 'Choose a nonempty TXT, PNG, JPEG, GIF or PDF file up to 5 MiB.');
+  }
+  const paste = useComposerImagePaste(send.isPending || recording || voiceFile || imageProcessing, next => {
+    selectFile(next);
+    if (fileInput.current) fileInput.current.value = '';
+  });
+  function clearFile() {
+    paste.reset(); setFile(null); setVoiceFile(false); setFileError(null);
+    if (fileInput.current) fileInput.current.value = '';
+  }
 
   useEffect(() => { if (feed.data) void client.invalidateQueries({ queryKey: [...navigationKeys(user.id), 'channel', channel, 'source'] }); }, [feed.data, client, user.id, channel]);
 
@@ -193,19 +209,19 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
     {!canSend && <p role="status">{t("Read only: ")}{t(sendDeniedBy ?? 'SendMessage is not granted.') }</p>}
     {canSend && <form className="message-composer" onSubmit={event => { event.preventDefault(); if (!recording && !imageProcessing && !send.isPending && !fileError && (draft.trim() || file || sticker)) send.mutate(draft); }}>
       <DraftReferences reply={reply} mentions={mentions} clearReply={() => setReply(null)} removeMention={id => setMentions(values => values.filter(v => v.id !== id))} disabled={send.isPending} />
-      <label className="sr-only" htmlFor="message-content">{t("Message")}</label><div className="composer-input-row"><textarea aria-describedby="message-content-help" onKeyDown={sendOnEnter} id="message-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={2} required={!file && !sticker} disabled={send.isPending} placeholder={channelName ? t('Message #{value}', { value: channelName }) : t("Write to your community…")} /><div className="composer-inline-tools">
+      <label className="sr-only" htmlFor="message-content">{t("Message")}</label><div className="composer-input-row"><textarea aria-describedby="message-content-help" onKeyDown={sendOnEnter} onPaste={paste.onPaste} id="message-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={2} required={!file && !sticker} disabled={send.isPending} placeholder={channelName ? t('Message #{value}', { value: channelName }) : t("Write to your community…")} /><div className="composer-inline-tools">
       <MentionPicker scope={scope} selected={mentions} change={setMentions} disabled={send.isPending || recording} /><EmojiPicker community={community} user={user.id} disabled={send.isPending} pick={text => setDraft(value => (value + text).slice(0, 4000))} />
-      <StickerPicker compact user={user.id} selected={sticker} disabled={send.isPending || recording} pick={next => { setSticker(next); if (next) { setFile(null); setFileError(null); setVoiceFile(false); if (fileInput.current) fileInput.current.value = ''; } }} />
-      <ComposerTools recording={recording}><VoiceRecorder file={voiceFile ? file : null} disabled={send.isPending || !!sticker || (!!file && !voiceFile)} busy={setRecording} ready={next => { setFile(next); setSticker(null); setVoiceFile(!!next); setFileError(null); if (fileInput.current) fileInput.current.value = ''; }} />
+      <StickerPicker compact user={user.id} selected={sticker} disabled={send.isPending || recording} pick={next => { setSticker(next); if (next) clearFile(); }} />
+      <ComposerTools recording={recording}><VoiceRecorder file={voiceFile ? file : null} disabled={send.isPending || !!sticker || (!!file && !voiceFile)} busy={setRecording} ready={next => { clearFile(); setFile(next); setSticker(null); setVoiceFile(!!next); }} />
       <label htmlFor="message-file">{t('Attach a file')}</label><input ref={fileInput} id="message-file" type="file" accept=".txt,.png,.jpg,.jpeg,.gif,.pdf" disabled={send.isPending || recording || voiceFile} onChange={event => {
-        setImageSelection(value => value + 1); const next = event.currentTarget.files?.[0] ?? null;
-        const valid = !next || (next.size > 0 && next.size <= 5 * 1024 * 1024 && /\.(txt|png|jpe?g|gif|pdf)$/i.test(next.name));
-        setFile(valid ? next : null); setSticker(null); setVoiceFile(false); setFileError(valid ? null : 'Choose a nonempty TXT, PNG, JPEG, GIF or PDF file up to 5 MiB.');
+        paste.reset(); selectFile(event.currentTarget.files?.[0] ?? null);
       }} />
       <p className="field-hint">{t('One file per message, up to 5 MiB. View PNG/JPEG/GIF images in chat or download files separately.')}</p>
-      {!voiceFile && (file || fileError) && <button type="button" className="secondary-button" disabled={send.isPending} onClick={() => { setFile(null); setVoiceFile(false); setFileError(null); if (fileInput.current) fileInput.current.value = ''; }}>{t('Remove selected file')}</button>}
+      {!voiceFile && !paste.pasted && (file || fileError) && <button type="button" className="secondary-button" disabled={send.isPending} onClick={clearFile}>{t('Remove selected file')}</button>}
       </ComposerTools><button className="primary-button composer-send" aria-label={t(send.isPending ? 'Sending…' : send.isError ? 'Retry send' : 'Send message')} title={t(send.isPending ? 'Sending…' : send.isError ? 'Retry send' : 'Send message')} disabled={send.isPending || recording || imageProcessing || !!fileError || (!draft.trim() && !file && !sticker)}><SendHorizontal size={19} aria-hidden="true" /></button></div></div><StickerSelection selected={sticker} disabled={send.isPending || recording} remove={() => setSticker(null)} />
       {fileError && <p role="alert">{t(fileError)}</p>}
+      {paste.error && <p role="alert">{t(paste.error)}</p>}
+      {file && paste.pasted && <ClipboardImageDraft file={file} busy={send.isPending} remove={clearFile} />}
       {file && !voiceFile && <ImageSendOptions key={imageSelection} file={file} busy={send.isPending || recording} choose={setFile} processing={setImageProcessing} />}
     {file && <p className="selected-attachment" role="status">{t(voiceFile ? 'Voice message preview' : 'Selected file: {value}', { value: file.name })}</p>}
       {send.isError && <p role="alert" className="form-error">{t(send.error.message)}</p>}

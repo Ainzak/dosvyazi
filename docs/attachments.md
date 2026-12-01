@@ -2,6 +2,8 @@
 
 A message may include one file and an optional text caption. The composer supports selection/removal, validation feedback, sending/retry, and authenticated download. PNG/JPEG/GIF files offer View image and Hide image in the message; Download file remains a separate action. Viewing fetches authorized bytes without saving a file to disk. Image/GIF bytes are not requested while browsing history or reloading until View is selected. This avoids transferring unopened media; the amount saved depends on the files and viewing behavior. No quantified traffic or performance advantage is claimed. English is the default; Russian guidance is available. Existing message deletion removes attachment access too, including moderator deletion.
 
+Paste a PNG, JPEG or GIF image up to 5 MiB into the message field in a text channel or direct message. The composer shows a local preview and a remove button. Keep or add a caption, then send explicitly. Text-only paste keeps its usual behavior.
+
 ## Optional light previews and outgoing image choice
 
 New PNG/JPEG file sends can include a separate browser-generated thumbnail up to320×320 and96KiB, only when smaller than the selected sent file. It is generated on explicit Send, not file selection or passive history browsing. The client bounds source processing to4096px per side/12million pixels and5MiB, releases native image/canvas resources, and falls back to sending the original without a thumbnail when generation is unavailable or ineligible. GIFs, stickers and voice files do not use this image transformation path. Legacy attachments keep the original on-demand View behavior.

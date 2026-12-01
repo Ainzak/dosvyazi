@@ -1,6 +1,8 @@
 import { DirectCallButton } from './DirectCallsProvider';
 import { HistoryWindowControls } from '../messages/HistoryWindowControls';
 import { ImageSendOptions } from '../messages/ImageSendOptions';
+import { ClipboardImageDraft } from '../messages/ClipboardImageDraft';
+import { useComposerImagePaste, validComposerFile } from '../messages/composerAttachments';
 import { useHistoryWindow, captureMessageAnchor, restoreMessageAnchor } from '../messages/historyWindow';
 import { SendHorizontal } from 'lucide-react';
 import { sendOnEnter } from '../messages/composerKeyboard';
@@ -137,7 +139,21 @@ function DirectThread({ user, id }: { user: UserProfile; id: string }) {
     historyWindow.first(page.messages[0]?.sequence);
   } });
   const send = useMutation({ mutationFn: (content: string) => { follow.current = true; historyWindow.latest(); const options = { replyToId: reply?.id ?? null, mentionUserIds: mentions.map(m => m.id) }; const references = JSON.stringify(options); if (request.current.confirmed || request.current.content !== content || request.current.file !== file || request.current.sticker !== (sticker?.id ?? null) || request.current.references !== references) request.current = { content, file, sticker: sticker?.id ?? null, id: crypto.randomUUID(), confirmed: false, references };
-    return sticker ? stickers.sendDirect(id, request.current.id, sticker.id, content, options) : file ? api.sendFile(id, request.current.id, content, file, voice, options) : api.send(id, request.current.id, content, options); }, onSuccess: () => { request.current.confirmed = true; setDraft(''); setSticker(null); setReply(null); setMentions([]); setFile(null); setVoice(false); setFileError(null); if (fileInput.current) fileInput.current.value = ''; refresh(); } });
+    return sticker ? stickers.sendDirect(id, request.current.id, sticker.id, content, options) : file ? api.sendFile(id, request.current.id, content, file, voice, options) : api.send(id, request.current.id, content, options); }, onSuccess: () => { request.current.confirmed = true; setDraft(''); setSticker(null); setReply(null); setMentions([]); clearFile(); refresh(); } });
+  function selectFile(next: File | null) {
+    const valid = validComposerFile(next);
+    setImageSelection(value => value + 1);
+    setFile(valid ? next : null); setSticker(null); setVoice(false);
+    setFileError(valid ? null : 'Choose a nonempty TXT, PNG, JPEG, GIF or PDF file up to 5 MiB.');
+  }
+  const paste = useComposerImagePaste(send.isPending || recording || voice || imageProcessing, next => {
+    selectFile(next);
+    if (fileInput.current) fileInput.current.value = '';
+  });
+  function clearFile() {
+    paste.reset(); setFile(null); setVoice(false); setFileError(null);
+    if (fileInput.current) fileInput.current.value = '';
+  }
   useEffect(() => { if (feed.data) void cache.invalidateQueries({ queryKey: [...navigationKeys(user.id), 'direct', id, 'source'] }); }, [feed.data, cache, user.id, id]);
   useLayoutEffect(() => {
     const element = list.current; if (!element) return;
@@ -165,14 +181,16 @@ function DirectThread({ user, id }: { user: UserProfile; id: string }) {
       </div></li>)}
       {(send.isPending || send.isError) && !request.current.confirmed && !feed.data?.messages.some(message => message.authorId === user.id && message.clientMessageId === request.current.id) && <li className="pending-message"><strong>{user.displayName}</strong><p>{send.variables}</p><span>{t(send.isPending ? 'Sending…' : 'Not confirmed. Retry with the same text.')}</span></li>}
     </ol>
-    {allowed && <form className="message-composer" onSubmit={event => { event.preventDefault(); if (!recording && !imageProcessing && !send.isPending && !fileError && (draft.trim() || file || sticker)) send.mutate(draft); }}><DraftReferences reply={reply} mentions={mentions} clearReply={() => setReply(null)} removeMention={member => setMentions(values => values.filter(v => v.id !== member))} disabled={send.isPending} /><label className="sr-only" htmlFor="direct-content">{t('Direct message')}</label><div className="composer-input-row"><textarea aria-describedby="direct-content-help" onKeyDown={sendOnEnter} id="direct-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} required={!file && !sticker} disabled={send.isPending} rows={2} placeholder={t('Write a direct message…')} /><div className="composer-inline-tools">
+    {allowed && <form className="message-composer" onSubmit={event => { event.preventDefault(); if (!recording && !imageProcessing && !send.isPending && !fileError && (draft.trim() || file || sticker)) send.mutate(draft); }}><DraftReferences reply={reply} mentions={mentions} clearReply={() => setReply(null)} removeMention={member => setMentions(values => values.filter(v => v.id !== member))} disabled={send.isPending} /><label className="sr-only" htmlFor="direct-content">{t('Direct message')}</label><div className="composer-input-row"><textarea aria-describedby="direct-content-help" onKeyDown={sendOnEnter} onPaste={paste.onPaste} id="direct-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} required={!file && !sticker} disabled={send.isPending} rows={2} placeholder={t('Write a direct message…')} /><div className="composer-inline-tools">
       <MentionPicker scope={scope} selected={mentions} change={setMentions} disabled={send.isPending || recording} />
-      <StickerPicker compact user={user.id} selected={sticker} disabled={send.isPending || recording} pick={next => { setSticker(next); if (next) { setFile(null); setFileError(null); setVoice(false); if (fileInput.current) fileInput.current.value = ''; } }} />
-      <ComposerTools recording={recording}><VoiceRecorder file={voice ? file : null} disabled={send.isPending || !!sticker || (!!file && !voice)} busy={setRecording} ready={next => { setFile(next); setSticker(null); setVoice(!!next); setFileError(null); if (fileInput.current) fileInput.current.value = ''; }} />
-      <label htmlFor="direct-file">{t('Attach a file')}</label><input ref={fileInput} id="direct-file" type="file" accept=".txt,.png,.jpg,.jpeg,.gif,.pdf" disabled={send.isPending || recording || voice} onChange={event => { setImageSelection(value => value + 1); const next = event.currentTarget.files?.[0] ?? null; const valid = !next || (next.size > 0 && next.size <= 5 * 1024 * 1024 && /\.(txt|png|jpe?g|gif|pdf)$/i.test(next.name)); setFile(valid ? next : null); setSticker(null); setVoice(false); setFileError(valid ? null : 'Choose a nonempty TXT, PNG, JPEG, GIF or PDF file up to 5 MiB.'); }} />
-      {!voice && (file || fileError) && <button type="button" className="secondary-button" disabled={send.isPending} onClick={() => { setFile(null); setFileError(null); if (fileInput.current) fileInput.current.value = ''; }}>{t('Remove selected file')}</button>}
+      <StickerPicker compact user={user.id} selected={sticker} disabled={send.isPending || recording} pick={next => { setSticker(next); if (next) clearFile(); }} />
+      <ComposerTools recording={recording}><VoiceRecorder file={voice ? file : null} disabled={send.isPending || !!sticker || (!!file && !voice)} busy={setRecording} ready={next => { clearFile(); setFile(next); setSticker(null); setVoice(!!next); }} />
+      <label htmlFor="direct-file">{t('Attach a file')}</label><input ref={fileInput} id="direct-file" type="file" accept=".txt,.png,.jpg,.jpeg,.gif,.pdf" disabled={send.isPending || recording || voice} onChange={event => { paste.reset(); selectFile(event.currentTarget.files?.[0] ?? null); }} />
+      {!voice && !paste.pasted && (file || fileError) && <button type="button" className="secondary-button" disabled={send.isPending} onClick={clearFile}>{t('Remove selected file')}</button>}
       </ComposerTools><button className="primary-button composer-send" aria-label={t(send.isPending ? 'Sending…' : send.isError ? 'Retry send' : 'Send direct message')} title={t(send.isPending ? 'Sending…' : send.isError ? 'Retry send' : 'Send direct message')} disabled={send.isPending || recording || imageProcessing || !!fileError || (!draft.trim() && !file && !sticker)}><SendHorizontal size={19} aria-hidden="true" /></button></div></div><StickerSelection selected={sticker} disabled={send.isPending || recording} remove={() => setSticker(null)} />
       {fileError && <p role="alert">{t(fileError)}</p>}
+      {paste.error && <p role="alert">{t(paste.error)}</p>}
+      {file && paste.pasted && <ClipboardImageDraft file={file} busy={send.isPending} remove={clearFile} />}
       {file && !voice && <ImageSendOptions key={imageSelection} file={file} busy={send.isPending || recording} choose={setFile} processing={setImageProcessing} />}
       {file && <p className="selected-attachment" role="status">{t(voice ? 'Voice message preview' : 'Selected file: {value}', { value: file.name })}</p>}
       {send.isError && <p role="alert">{t(send.error.message)}</p>}

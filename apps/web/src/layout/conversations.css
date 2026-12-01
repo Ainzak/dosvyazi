@@ -114,6 +114,9 @@
 .composer-count { width: 100%; margin: 0; text-align: right; color: var(--dv-muted); }
 .message-composer .selected-attachment { flex-basis: 100%; }
 .message-composer .selected-attachment button { width: auto; min-height: 32px; padding: 4px 8px; font-size: 12px; }
+.clipboard-image-draft { display: flex; flex-basis: 100%; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.clipboard-image-draft img { display: block; max-inline-size: min(144px, 100%); max-block-size: 96px; object-fit: contain; border-radius: 6px; }
+.clipboard-image-draft .secondary-button { width: auto; }
 @media (max-width: 760px) {
   .workspace-shell main.conversation-main { padding: 8px; }
   .composer-input-row { padding: 4px; }
