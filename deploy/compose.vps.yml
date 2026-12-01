@@ -25,7 +25,8 @@ services:
     image: ${API_IMAGE:?Build the release image first}
     network_mode: host
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 320m
+    memswap_limit: 576m
     depends_on:
       database:
         condition: service_healthy
