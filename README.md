@@ -63,12 +63,6 @@ See [local voice development](docs/voice-development.md) for application voice s
 
 See [VPS test deployment](docs/vps-deployment.md) for a small Linux host, HTTPS and remote audio testing.
 
-## Local Materials
-
-The entire `.local/` directory is excluded from Git: `plans/` for working plans, `research/` for private exploratory notes, and `artifacts/` for reports and experiment results. It is not included in clones and needs a separate backup.
-
-Markdown and DOCX files are not globally ignored: public documentation should remain trackable. Place private materials inside `.local/`. Git ignore rules do not prevent explicit `git add -f`.
-
 ## License
 
 Original project code is distributed under [MIT](LICENSE). Third-party components retain their own licenses; notices will be added as dependencies are introduced.

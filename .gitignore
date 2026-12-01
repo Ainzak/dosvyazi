@@ -1,5 +1,5 @@
-# Private research, plans, transcripts, generated reports and experiments.
-/.local/
+# Workspace files.
+.local/
 /AGENTS.local.md
 
 # Secrets; only reviewed templates belong in Git.

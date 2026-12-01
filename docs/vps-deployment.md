@@ -13,7 +13,7 @@ npm run check
 npm run package:vps
 ```
 
-The last command produces a new `.local/artifacts/vps-releases/release-<id>.tar.gz` and SHA256 file. The archive contains the framework-dependent API publish output, static browser files, Dockerfile and Compose/Caddy configuration. It excludes local databases, credentials, research and development configuration. Transfer it through verified SSH/SCP, check its SHA256 and extract under `/opt/dosvyazi/releases/release-<id>`. Keep previous releases.
+The last command produces a new `.local/artifacts/vps-releases/release-<id>.tar.gz` and SHA256 file. The archive contains the framework-dependent API publish output, static browser files, Dockerfile and Compose/Caddy configuration. Transfer it through verified SSH/SCP, check its SHA256 and extract under `/opt/dosvyazi/releases/release-<id>`. Keep previous releases.
 
 ## Host prerequisites and existing services
 

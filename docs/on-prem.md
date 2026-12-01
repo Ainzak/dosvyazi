@@ -12,7 +12,7 @@ Maintainers run the repository checks, build the web app and create the ordinary
 node scripts/package-onprem.mjs --release /absolute/path/to/prebuilt-release
 ```
 
-Output lives under ignored `.local/artifacts/onprem-releases/`. The builder pulls digest-pinned base images, builds API/static web images, assigns unique local tags and exports all four images in `images.tar`. The manifest records platform, source revision/dirty state, API hash, migration hash, base digests and expected image identities. Only operator files enter the final archive; configuration credentials, local research, runtime data and build tools are excluded. There is no registry upload.
+Output lives under ignored `.local/artifacts/onprem-releases/`. The builder pulls digest-pinned base images, builds API/static web images, assigns unique local tags and exports all four images in `images.tar`. The manifest records platform, source revision/dirty state, API hash, migration hash, base digests and expected image identities. The archive includes the image export, its manifest and the deployment files.
 
 Docker [image save](https://docs.docker.com/reference/cli/docker/image/save/) and [image load](https://docs.docker.com/reference/cli/docker/image/load/) carry images and tags. After loading, the operator script also compares each tag's actual image ID with the release manifest. Obtain the archive and its expected checksum through a trusted channel: checksums detect changed bytes, not the identity of a publisher.
 
