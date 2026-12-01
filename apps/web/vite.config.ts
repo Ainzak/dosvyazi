@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { noiseSuppressionAudioWorkletVitePlugin } from '@workadventure/noise-suppression/vite';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,7 @@ const proxy = Object.fromEntries(['/api', '/health', '/openapi', '/hubs', '/live
   [prefix, { target, changeOrigin: false, ws: prefix === '/hubs' || prefix === '/livekit' }]));
 
 export default defineConfig({
-  plugins: [react(), {
+  plugins: [react(), noiseSuppressionAudioWorkletVitePlugin(), {
     name: 'delivery-worker-release',
     apply: 'build',
     writeBundle(options, bundle) {

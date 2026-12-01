@@ -12,15 +12,21 @@ test('full-screen settings open from the call and the gear, close by Esc or butt
   await expect(page.getByRole('heading', { name: 'Welcome, Settings owner.' })).toBeVisible();
   const panel = page.locator('#voice-settings');
   const heading = (name: string) => panel.getByRole('heading', { level: 2, name, exact: true });
+  const close = panel.getByRole('button', { name: 'Close settings', exact: true });
 
   // Outside voice: the gear opens settings; voice pages explain what needs a call and offer a mic test.
   await userSettings(page);
   await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+  const closeBounds = await close.boundingBox();
+  expect(closeBounds?.width).toBe(mobile ? 44 : 36);
+  expect(closeBounds?.height).toBe(closeBounds?.width);
   if (mobile) await expect(panel.getByRole('navigation', { name: 'Settings categories', exact: true })).toBeVisible();
   else await expect(heading('My account')).toBeVisible();
   await settingsSection(page, 'Voice & Video');
   await expect(panel.getByRole('note')).toContainText('Join a voice channel or call');
-  await expect(panel.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeDisabled();
+  const ptt = panel.getByRole('checkbox', { name: 'Push to Talk', exact: true });
+  await ptt.check(); await expect(ptt).toBeChecked();
+  await ptt.uncheck(); await expect(ptt).not.toBeChecked();
   await settingsSection(page, 'Appearance');
   await panel.getByRole('button', { name: 'Graphite', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('graphite');
@@ -46,7 +52,7 @@ test('full-screen settings open from the call and the gear, close by Esc or butt
   const toggle = dock.getByRole('button', { name: 'Audio and sharing settings', exact: true });
   await toggle.click(); await expect(heading('Voice & Video')).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled();
+  await expect(panel.getByRole('checkbox', { name: 'Push to Talk', exact: true })).toBeEnabled();
   await expect(panel.getByRole('slider', { name: 'Input volume', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('settings-voice.png') });
   await page.keyboard.press('Escape');
@@ -67,7 +73,7 @@ test('full-screen settings open from the call and the gear, close by Esc or butt
   await talk.click(); await expect(talk).toHaveValue('Press a key combination…');
   await talk.press('Escape'); await expect(talk).toHaveValue('V'); await expect(panel).toBeVisible();
   await page.screenshot({ path: info.outputPath('settings-keybinds.png') });
-  await panel.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await close.click();
   await expect(panel).toBeHidden(); await expect(toggle).toBeFocused();
   // Nested widgets that stop bubbling don't block Esc (the dialog closes natively).
   await toggle.click(); await expect(heading('Voice & Video')).toBeVisible();

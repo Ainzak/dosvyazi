@@ -51,7 +51,7 @@ export function shortcutFromEvent(event: KeyboardEvent): VoiceShortcut | null {
 export function shortcutLabel(binding: VoiceShortcut | null): string {
   if (!binding) return 'Not assigned';
   if (binding.code === 'ControlRight') return 'Right Control';
-  const key = binding.code.replace(/^Key|^Digit/, '');
+  const key = binding.code.replace(/^Key|^Digit/, '').replace(/^Numpad(?=\d$)/, 'NumPad ');
   return [binding.ctrl ? 'Ctrl' : '', binding.alt ? 'Alt' : '', binding.shift ? 'Shift' : '', key].filter(Boolean).join(' + ');
 }
 export function shortcutEditing(target: EventTarget | null) {

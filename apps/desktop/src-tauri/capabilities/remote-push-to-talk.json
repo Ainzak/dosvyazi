@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote-push-to-talk",
+  "description": "The Dosvyazi site may configure one active microphone shortcut.",
+  "windows": [
+    "main"
+  ],
+  "remote": {
+    "urls": [
+      "https://dosvyazi.ai-b2b-saas-67-ipo-elon-musk.duckdns.org/*",
+      "http://127.0.0.1:5173/*"
+    ]
+  },
+  "permissions": [
+    "allow-set-push-to-talk",
+    "allow-set-microphone-shortcut-v2"
+  ]
+}

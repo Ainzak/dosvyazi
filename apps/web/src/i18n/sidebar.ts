@@ -7,7 +7,7 @@ export const russianSidebar: Readonly<Record<string, string>> = {
   'In voice': 'В голосовом канале', 'Online': 'В сети', 'In {value}': 'В канале {value}', 'No voice channels yet.': 'Голосовых каналов пока нет.',
   'Member list': 'Список участников', 'Show member list': 'Показать участников', 'Hide member list': 'Скрыть участников',
   'Owner': 'Владелец', 'Members': 'Участники', 'Loading members…': 'Загрузка участников…', 'Could not load members.': 'Не удалось загрузить участников.',
-  'Showing the first 100 members.': 'Показаны первые 100 участников.', 'Push to talk is on': 'Включён режим рации', 'Community': 'Сообщество',
+  'Showing the first 100 members.': 'Показаны первые 100 участников.', 'Community': 'Сообщество',
   'Members only. You join with the microphone and sound settings from your user panel.': 'Только для участников. Вы входите с настройками микрофона и звука из панели пользователя.',
   'Message #{value}': 'Сообщение в #{value}', 'Conversation tools': 'Инструменты беседы',
   'Stream volume: {value}%': 'Громкость трансляции: {value}%', '{name} stream volume': 'Громкость трансляции {name}', 'Back to call': 'Вернуться к звонку',

@@ -21,11 +21,12 @@ export function VoiceVideoSettings() {
   const { client, state } = useVoice();
   const inVoice = !!(state.community || state.call);
   const connected = inVoice && state.status === 'Connected';
+  const browserNoise = state.noiseEngine === 'browser';
   return <>
-    {!inVoice && <p className="settings-notice" role="note">{t('Join a voice channel or call to change devices, processing and Push to Talk. You can test your microphone here.')}</p>}
+    {!inVoice && <p className="settings-notice" role="note">{t('Join a voice channel or call to change devices and audio processing. You can test your microphone here.')}</p>}
     {!inVoice && <MicrophoneCheck input={state.input} choose={id => client.inputPreference(id)} />}
     <div className="settings-columns">
-      <label>{t('Microphone')}<select aria-label={t('Microphone device')} disabled={!connected || state.pushToTalk || state.changingAudio || (state.enhancedNoise && !state.muted) || !!state.changingQuality} value={state.input} onChange={event => void client.device('audioinput', event.target.value)}><option value="default">{t('System default')}</option>{state.devices.filter(item => item.kind === 'audioinput' && item.deviceId !== 'default').map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || t('Microphone {value}', { value: i + 1 })}</option>)}</select></label>
+      <label>{t('Microphone')}<select aria-label={t('Microphone device')} disabled={!connected || state.pushToTalk || state.changingAudio || (!browserNoise && !state.muted) || !!state.changingQuality} value={state.input} onChange={event => void client.device('audioinput', event.target.value)}><option value="default">{t('System default')}</option>{state.devices.filter(item => item.kind === 'audioinput' && item.deviceId !== 'default').map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || t('Microphone {value}', { value: i + 1 })}</option>)}</select></label>
       <label>{t('Speaker')}<select aria-label={t('Speaker device')} disabled={!connected || !!state.changingQuality || !('setSinkId' in HTMLMediaElement.prototype)} value={state.output} onChange={event => void client.device('audiooutput', event.target.value)}><option value="default">{t('System default')}</option>{state.devices.filter(item => item.kind === 'audiooutput' && item.deviceId !== 'default').map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || t('Speaker {value}', { value: i + 1 })}</option>)}</select></label>
     </div>
     <div className="settings-columns">
@@ -34,20 +35,22 @@ export function VoiceVideoSettings() {
         <label className="voice-volume"><output>{state.volume}%</output><input aria-label={t('Output volume')} type="range" min="0" max="100" step="1" value={state.volume} onChange={event => client.volume(Number(event.target.value))} /></label>
       </fieldset>
     </div>
-    <h3>{t('Input mode')}</h3>
+    <fieldset className="voice-quality-settings"><legend>{t('Call feedback')}</legend>
+      <label><input type="checkbox" checked={state.voiceSounds} onChange={event => client.voiceSounds(event.target.checked)} /><span>{t('Voice activity sounds')}</span></label>
+      <p className="field-hint">{t('Play short sounds when someone joins or leaves, or when you switch your microphone on or off.')}</p>
+    </fieldset>
     <PushToTalkSettings state={state} client={client} />
-    <h3>{t('Noise suppression')}</h3>
-    <div className="voice-noise-settings"><label><input type="checkbox" checked={state.noiseSuppression}
-      disabled={!connected || state.pushToTalk || state.enhancedNoise || !state.canSpeak || !state.noiseSuppressionSupported || state.changingAudio || state.changingNoiseSuppression}
+    <EnhancedNoiseSettings state={state} client={client} />
+    {browserNoise && <div className="voice-noise-settings"><label><input type="checkbox" checked={state.noiseSuppression}
+      disabled={!connected || state.pushToTalk || !state.canSpeak || !state.noiseSuppressionSupported || state.changingAudio || state.changingNoiseSuppression}
       onChange={event => void client.noiseSuppression(event.target.checked)} />{t('Noise suppression')}</label>
       <p className="field-hint">{t('Reduces background noise from your microphone using browser processing. Results depend on your browser and device.')}</p>
       <p className="field-hint">{t('Changing this setting may briefly interrupt your microphone.')}</p>
-      {!state.enhancedNoise && <p className="field-hint" role="status">{t(!state.noiseSuppressionSupported ? 'Noise suppression is unavailable in this browser.' : state.changingNoiseSuppression ? 'Applying noise suppression…' : state.noiseSuppressionApplied === null ? 'Applies when you enable your microphone.' : state.noiseSuppressionApplied ? 'Noise suppression is on for this microphone.' : 'Noise suppression is off for this microphone.')}</p>}
+      <p className="field-hint" role="status">{t(!state.noiseSuppressionSupported ? 'Noise suppression is unavailable in this browser.' : state.changingNoiseSuppression ? 'Applying noise suppression…' : state.noiseSuppressionApplied === null ? 'Applies when you enable your microphone.' : state.noiseSuppressionApplied ? 'Noise suppression is on for this microphone.' : 'Noise suppression is off for this microphone.')}</p>
       {state.noiseSuppressionError && <div role="alert"><p>{t(state.noiseSuppressionError)}</p>{state.noiseSuppressionError !== 'Microphone refresh failed. Your microphone is muted. Enable it to try again.' && <button className="secondary-button"
         disabled={!connected || state.pushToTalk || !state.canSpeak || state.changingAudio || state.changingNoiseSuppression}
         onClick={() => void client.noiseSuppression(state.noiseSuppression)}>{t('Retry noise suppression')}</button>}</div>}
-    </div>
-    <EnhancedNoiseSettings state={state} client={client} />
+    </div>}
     <h3>{t('Video')}</h3>
     <label className="settings-field">{t('Camera')}<select aria-label={t('Camera device')} disabled={!connected || !!state.changingQuality || state.camera || state.changingMedia} value={state.cameraDevice} onChange={event => client.cameraDevice(event.target.value)}><option value="default">{t('System default')}</option>{state.devices.filter(item => item.kind === 'videoinput').map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || t('Camera {value}', { value: i + 1 })}</option>)}</select></label>
     {inVoice && <ParticipantPlaybackSettings state={state} client={client} />}

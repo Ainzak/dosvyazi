@@ -8,7 +8,8 @@ import { communityKeys } from '../../api/communities';
 import { useVoiceClient } from './VoiceContext';
 import { VoiceVideoPanel } from './VoiceVideoPanel';
 import { MicrophoneCheck } from './MicrophoneCheck';
-import { HoldToTalk } from './VoiceUsabilitySettings';
+import { PushToTalkButton } from './VoiceUsabilitySettings';
+import { MicrophoneButton } from './MicrophoneButton';
 import { orderedVoiceMembers } from './participantOrder';
 import { ScreenShareControl } from './ScreenShareControl';
 import { enterVoiceChannel } from './enterVoiceChannel';
@@ -68,7 +69,7 @@ export function VoiceDock({ audioButtons = true }: { audioButtons?: boolean }) {
   return <section className="voice-dock" aria-label={t("Voice controls")}>
     <div className="voice-dock-heading"><Volume2 size={18} aria-hidden="true" /><Link to={state.call ? `/messages/${state.conversation}` : voiceHref(state.community!, state.channel ?? state.community!)}>{state.name} {t(state.call ? ' · Call' : ' · Voice')}</Link></div><p role="status">{t(state.status)}{state.muted ? t(" · Muted") : t(" · Microphone on")}{state.deafened ? t(" · Deafened") : ''}</p>
     {!state.canSpeak && <p>{t("Listen only. SpeakVoice is denied.")}</p>}
-    <div className="voice-actions">{audioButtons && <><button className={`icon-button${state.muted ? ' is-muted' : ' is-active'}`} aria-label={state.muted ? t('Enable microphone') : t('Mute microphone')} title={state.muted ? t('Enable microphone') : t('Mute microphone')} aria-pressed={!state.muted} disabled={!connected || state.pushToTalk || state.deafened || (state.changingAudio && !(state.changingQuality === 'audio' && !state.muted)) || !state.canSpeak} onClick={() => void client.microphone(!state.muted)}>{state.muted ? <MicOff size={22} aria-hidden="true" /> : <Mic size={22} aria-hidden="true" />}</button>
+    <div className="voice-actions">{audioButtons && <><MicrophoneButton state={state} client={client} />
       <button className={`icon-button${state.deafened ? ' is-muted' : ''}`} aria-label={state.deafened ? t('Undeafen') : t('Deafen')} title={state.deafened ? t('Undeafen') : t('Deafen')} aria-pressed={state.deafened} disabled={!connected || (state.changingAudio && !((state.changingQuality === 'audio' || state.pushToTalk || state.enhancedStarting) && !state.deafened))} onClick={() => void client.deafen(!state.deafened)}>{state.deafened ? <HeadphoneOff size={22} aria-hidden="true" /> : <Headphones size={22} aria-hidden="true" />}</button></>}
       <button className="icon-button" aria-label={t('Audio and sharing settings')} title={t('Audio and sharing settings')} aria-haspopup="dialog" aria-expanded={settings.section === 'voice'} onClick={() => settings.open('voice')}><SlidersHorizontal size={22} aria-hidden="true" /></button>
       <button className="icon-button is-muted voice-leave" aria-label={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} title={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} disabled={state.status === 'Joining' || state.status === 'Leaving'} onClick={() => void client.leave()}><Phone size={22} className="hangup-icon" aria-hidden="true" /></button>
@@ -76,7 +77,7 @@ export function VoiceDock({ audioButtons = true }: { audioButtons?: boolean }) {
       <ScreenShareControl key={state.community ?? state.call} state={state} client={client} audio={screenAudio} changeAudio={setScreenAudioPreference} />
       {!connected && !['Joining', 'Leaving', 'Access updating', 'Leave not confirmed'].includes(state.status) && <button className="secondary-button" onClick={() => void client.reconnect()}>{t("Reconnect voice")}</button>}
     </div>
-    <HoldToTalk state={state} client={client} />
+    <PushToTalkButton state={state} client={client} />
     {state.enhancedStarting && <button className="secondary-button" onClick={() => void client.microphone(true)}>{t('Cancel microphone startup')}</button>}
     {screen && <p role="status">{t(screen.audio === 'shared' ? 'Screen audio is shared' : screen.audio === 'paused' ? 'Screen audio is paused' : 'No screen audio is shared')}</p>}
     {!settingsOpen && state.mediaError && <div role="alert"><p>{t(state.mediaError)}</p><button className="secondary-button" onClick={() => client.clearMediaError()}>{t('Dismiss media notice')}</button></div>}

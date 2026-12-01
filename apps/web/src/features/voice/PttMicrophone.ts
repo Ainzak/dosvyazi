@@ -1,7 +1,7 @@
 import { LocalAudioTrack, Track } from 'livekit-client';
 import type { LocalTrack } from 'livekit-client';
-import type { RnnoiseWorkletNode } from '@sapphi-red/web-noise-suppressor';
 import { createEnhancedNoise } from './enhancedNoise';
+import type { NoiseEngine, NoiseProcessor } from './enhancedNoise';
 
 // A zero-gain boundary protects release/focus loss even while SDK mute/unmute
 // or publication is awaiting negotiation. This graph never plays locally.
@@ -28,7 +28,7 @@ export class GatedMicrophone {
   private source: MediaStreamAudioSourceNode | undefined;
   private disposed = false;
   private controller = new AbortController();
-  private processor: RnnoiseWorkletNode | undefined;
+  private processor: NoiseProcessor | undefined;
   constructor(private ended: () => void) {
     const destination = this.context.createMediaStreamDestination(); destination.channelCount = 1;
     this.gate.gain.value = 0; this.gate.connect(destination);
@@ -43,10 +43,10 @@ export class GatedMicrophone {
     this.track.source = Track.Source.Microphone;
     void this.context.resume().catch(() => {});
   }
-  async capture(constraints: MediaTrackConstraints, enhanced = false) {
-    if (enhanced) {
-      this.processor = await createEnhancedNoise(this.context, this.controller.signal, () => { this.close(); if (!this.disposed) this.ended(); });
-      if (this.disposed) { this.processor.destroy(); this.processor.disconnect(); return false; }
+  async capture(constraints: MediaTrackConstraints, engine: NoiseEngine) {
+    if (engine !== 'browser') {
+      this.processor = await createEnhancedNoise(this.context, engine, this.controller.signal, () => { this.close(); if (!this.disposed) this.ended(); });
+      if (this.disposed) { this.processor.dispose(); return false; }
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
     if (this.disposed) { stream.getTracks().forEach(track => track.stop()); return false; }
@@ -55,7 +55,7 @@ export class GatedMicrophone {
     if (!input || input.readyState !== 'live') throw new DOMException('No live microphone', 'NotReadableError');
     input.addEventListener('ended', () => { this.close(); if (!this.disposed) this.ended(); }, { once: true });
     this.source = this.context.createMediaStreamSource(stream);
-    if (this.processor) { this.source.connect(this.processor); this.processor.connect(this.inputGain); }
+    if (this.processor) { this.source.connect(this.processor.node); this.processor.node.connect(this.inputGain); }
     else this.source.connect(this.inputGain);
     await this.context.resume();
     return !this.disposed;
@@ -87,7 +87,7 @@ export class GatedMicrophone {
   dispose() {
     if (this.disposed) return;
     this.close(); this.disposed = true; this.controller.abort(); this.input?.getTracks().forEach(track => track.stop()); this.track.stop();
-    this.processor?.destroy(); this.processor?.disconnect(); this.processor?.port.close(); this.processor = undefined;
+    this.processor?.dispose(); this.processor = undefined;
     this.source?.disconnect(); this.inputGain.disconnect(); this.limiter.disconnect(); this.clipper.disconnect(); this.analyser.disconnect(); this.gate.disconnect(); void this.context.close().catch(() => {});
   }
 }

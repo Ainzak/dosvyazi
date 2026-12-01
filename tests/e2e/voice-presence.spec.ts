@@ -73,10 +73,10 @@ test('remote mute state follows the microphone and order survives shuffled polls
     await expect(alex).not.toContainText('Microphone muted');
     await closeSettings(peer); await peer.getByRole('button', { name: 'Mute microphone', exact: true }).click();
     await audioSettings(peer);
-    await peer.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check();
-    await expect(peer.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true })).toBeEnabled();
+    await peer.getByRole('checkbox', { name: 'Push to Talk', exact: true }).check();
+    await expect(peer.getByRole('checkbox', { name: 'Push to Talk', exact: true })).toBeEnabled();
     await peer.getByRole('button', { name: 'Close settings', exact: true }).click();
-    await closeSettings(peer); await peer.getByRole('button', { name: 'Hold to talk', exact: true }).focus();
+    await closeSettings(peer); await peer.getByRole('button', { name: 'Push to Talk', exact: true }).focus();
     await peer.keyboard.down('KeyV');
     await expect(alex).not.toContainText('Microphone muted');
     await peer.keyboard.up('KeyV');

@@ -14,6 +14,7 @@
     "@microsoft/signalr": "10.0.11",
     "@sapphi-red/web-noise-suppressor": "0.4.1",
     "@tanstack/react-query": "5.104.1",
+    "@workadventure/noise-suppression": "0.2.0",
     "livekit-client": "2.22.3",
     "lucide-react": "1.53.0",
     "react": "19.3.0",

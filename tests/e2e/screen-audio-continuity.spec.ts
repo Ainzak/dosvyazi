@@ -191,18 +191,18 @@ test('screen sound survives simultaneous microphone speech, mute, processing and
     await audioSettings(page); await page.getByRole('checkbox', { name: 'Noise suppression', exact: true }).uncheck();
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
     await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('browser-suppression-off');
-    await audioSettings(page); await page.getByRole('checkbox', { name: 'Enhanced noise suppression (RNNoise)', exact: true }).check();
+    await audioSettings(page); await page.getByLabel('Noise suppression engine', { exact: true }).selectOption('rnnoise');
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
     await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('enhanced-microphone');
-    await audioSettings(page); await page.getByRole('checkbox', { name: 'Hold to transmit microphone audio', exact: true }).check();
+    await audioSettings(page); await page.getByRole('checkbox', { name: 'Push to Talk', exact: true }).check();
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-    const hold = page.getByRole('button', { name: 'Hold to talk', exact: false });
+    const hold = page.getByRole('button', { name: 'Push to Talk', exact: false });
     // Mode changes await unpublication over signaling; focus() alone can target
     // the disabled button and send the key before the new mode is ready.
     await expect(hold).toBeEnabled(); await hold.focus();
     await page.keyboard.down('KeyV'); await expect(hold).toHaveAttribute('aria-pressed', 'true'); await check('ptt-held');
     await page.keyboard.up('KeyV'); await check('ptt-released');
-    await audioSettings(receiver); await receiver.getByRole('checkbox', { name: 'Enhanced noise suppression (RNNoise)', exact: true }).check();
+    await audioSettings(receiver); await receiver.getByLabel('Noise suppression engine', { exact: true }).selectOption('rnnoise');
     await receiver.getByRole('button', { name: 'Close settings', exact: true }).click();
     await closeSettings(receiver); await receiver.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await check('viewer-enhanced-microphone');
     await closeSettings(receiver); await receiver.getByRole('button', { name: 'Mute microphone', exact: true }).click(); await check('viewer-muted-again');

@@ -35,7 +35,8 @@ export function DirectCallsProvider({ children }: { children: ReactNode }) {
   }, [calls.data, state.community, state.call, voice]);
   const error = start.error ?? answer.error ?? end.error ?? ((calls.data?.length || state.call) ? calls.error : null);
   return <DirectCallContext.Provider value={{ user, calls: calls.data ?? [], busy: start.isPending || answer.isPending || end.isPending, error: error?.message ?? null,
-    start: conversation => { answer.reset(); end.reset(); start.mutate(conversation); }, answer: call => { start.reset(); end.reset(); answer.mutate(call); },
+    start: conversation => { voice.prepareVoiceSounds(); answer.reset(); end.reset(); start.mutate(conversation); },
+    answer: call => { voice.prepareVoiceSounds(); start.reset(); end.reset(); answer.mutate(call); },
     end: call => { start.reset(); answer.reset(); end.mutate(call); }, join }}>{children}</DirectCallContext.Provider>;
 }
 

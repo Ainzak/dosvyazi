@@ -6,6 +6,9 @@ export const russianSettings: Readonly<Record<string, string>> = {
   'Your profile, email and account security are on your account page.': 'Профиль, почта и безопасность аккаунта — на странице аккаунта.',
   'Open account page': 'Открыть страницу аккаунта',
   'Sign in to manage your account. Appearance and language work without an account.': 'Войдите, чтобы управлять аккаунтом. Внешний вид и язык можно менять без аккаунта.',
-  'Join a voice channel or call to change devices, processing and Push to Talk. You can test your microphone here.': 'Устройства, обработку звука и режим «Нажми и говори» можно менять в голосовом канале или звонке. Микрофон можно проверить здесь.',
+  'Join a voice channel or call to change devices and audio processing. You can test your microphone here.': 'Устройства и обработку звука можно менять в голосовом канале или звонке. Микрофон можно проверить здесь.',
   'Input mode': 'Режим ввода', 'Video': 'Видео',
+  'Call feedback': 'Звуки в звонке',
+  'Voice activity sounds': 'Звуки входа, выхода и переключения микрофона',
+  'Play short sounds when someone joins or leaves, or when you switch your microphone on or off.': 'Короткие сигналы при входе и выходе участников и при включении или выключении вашего микрофона.',
 };

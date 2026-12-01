@@ -6,6 +6,7 @@ import type { VoiceShortcut } from './voiceShortcuts';
  * the key is held. In a normal browser there is no shell and nothing here does anything.
  */
 export const nativePttEvent = 'dosvyazi:native-ptt';
+export const nativeMicrophoneShortcutEvent = 'dosvyazi:native-microphone-shortcut';
 /** No heartbeat for this long means the shell stopped reporting: release instead of talking forever. */
 export const nativePttTimeoutMs = 1000;
 
@@ -13,6 +14,15 @@ type TauriInternals = { invoke: (command: string, args?: Record<string, unknown>
 const internals = () => (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
 
 export const nativePttSupported = () => typeof internals()?.invoke === 'function';
+
+export async function setNativeMicrophoneShortcut(action: 'talk' | 'mute', binding: VoiceShortcut | null, revision: number): Promise<boolean | undefined> {
+  try {
+    const watching = await internals()?.invoke('set_microphone_shortcut_v2', { action, binding, revision });
+    return watching === true;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Asks the shell to watch `binding` (or nothing). Resolves to whether a key is being watched now. */
 export async function setNativePtt(binding: VoiceShortcut | null): Promise<boolean> {
