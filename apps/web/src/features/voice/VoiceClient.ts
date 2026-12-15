@@ -1139,7 +1139,7 @@ export class VoiceClient {
     } finally { if (this.statsPending === room) this.statsPending = undefined; }
   }
   connectionReport() {
-    return { version: 3, limits: this.value.limits, effective: this.value.effective, scope: 'This browser voice connection; RTP payload only', quality: { ...this.value.quality }, receiving: this.value.receiving, screenContent: this.value.screenContent, enhancedNoise: this.value.noiseEngine !== 'browser',
+    return { version: 4, limits: this.value.limits, effective: this.value.effective, scope: 'This browser voice connection; RTP payload only', quality: { ...this.value.quality }, receiving: this.value.receiving, screenContent: this.value.screenContent, enhancedNoise: this.value.noiseEngine !== 'browser',
       connection: { ...this.value.connection }, excludes: ['HTTP/signaling', 'transport overhead', 'other applications', 'host CPU/RAM/disk'],
       reset: 'Counters reset on a new voice connection. Export contains no names, room IDs, tokens, addresses or raw WebRTC reports.' };
   }

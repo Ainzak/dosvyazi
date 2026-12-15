@@ -1,3 +1,4 @@
+import { VoiceDiagnostics } from './VoiceDiagnostics';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/LocaleContext';
 import { microphoneFailure } from './microphoneFailure';
@@ -78,5 +79,6 @@ export function MicrophoneCheck({ input, choose }: { input: string; choose: (id:
       {running && <button className="secondary-button" onClick={() => void listen()}>{t(listening ? 'Stop local listening' : 'Listen locally')}</button>}</div>
     {running && <><label>{t('Microphone signal')}<meter aria-label={t('Microphone signal')} min="0" max="100" value={level} /></label><p role="status">{t(silent ? 'No signal detected. Check the selected input and hardware mute switch.' : 'Microphone check is running locally.')}</p></>}
     {error && <p role="alert">{t(error)}</p>}{running && <audio ref={audio} hidden />}
+    <VoiceDiagnostics error={error} silent={silent} />
   </details>;
 }

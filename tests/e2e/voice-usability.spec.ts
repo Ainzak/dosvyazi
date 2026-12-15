@@ -98,6 +98,13 @@ test('microphone denial and ended input are recoverable without joining voice', 
   await page.evaluate(() => { window.usabilityFixture.fail = 'NotAllowedError'; });
   await page.getByRole('button', { name: 'Start microphone check', exact: true }).click();
   await expect(page.getByText('Microphone access is blocked. Allow it in your browser and system privacy settings, then try again.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save connection report' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Check voice and preview report' }).click();
+  const preview = page.getByLabel('Report preview');
+  await expect(preview).toContainText('"denied"');
+  await expect(preview).not.toContainText('deviceId');
+  await page.getByRole('button', { name: 'Discard report' }).click();
+  await expect(preview).toHaveCount(0);
   await page.getByRole('button', { name: 'Refresh microphones', exact: true }).click();
   await expect.poll(() => page.getByLabel('Microphone for this call', { exact: true }).locator('option').count()).toBeGreaterThan(1);
   expect(await page.evaluate(() => window.usabilityFixture.raw.length)).toBe(0);

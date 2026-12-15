@@ -213,9 +213,12 @@ test('selective receiving stops RTP, preserves voice and publishers, and exports
     await expect(peer.getByText('Media counters updating', { exact: true })).toBeVisible();
     await expect(peer.getByText(/Incoming video stream .*1280 × 720/)).toBeVisible();
     await peer.screenshot({ path: info.outputPath('receiving-selection-en.png'), fullPage: true });
+    await peer.getByRole('button', { name: 'Check voice and preview report' }).click();
+    const reviewed = await peer.getByLabel('Report preview').textContent();
     const downloadPromise = peer.waitForEvent('download'); await peer.getByRole('button', { name: 'Save connection report', exact: true }).click();
     const download = await downloadPromise; const report = JSON.parse(await readFile((await download.path())!, 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(report).sort()).toEqual(['connection', 'effective', 'enhancedNoise', 'excludes', 'limits', 'quality', 'receiving', 'reset', 'scope', 'screenContent', 'version']);
+    expect(JSON.stringify(report, null, 2)).toBe(reviewed);
+    expect(Object.keys(report).sort()).toEqual(['connection', 'diagnostics', 'effective', 'enhancedNoise', 'excludes', 'limits', 'quality', 'receiving', 'reset', 'scope', 'screenContent', 'version']);
     expect(JSON.stringify(report)).not.toMatch(/Media sender|Media receiver|Receiving crew|example.test|127\.0\.0\.1|token":|candidate|trackSid/);
     await peer.evaluate(() => { window.receivingFixture.failStats = true; });
     await expect(peer.getByText('Media counters unavailable', { exact: true })).toBeVisible({ timeout: 8000 });

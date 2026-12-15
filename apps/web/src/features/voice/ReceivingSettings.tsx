@@ -1,3 +1,4 @@
+import { VoiceDiagnostics } from './VoiceDiagnostics';
 import { hourlyMiB, usedMiB } from './adaptiveMedia';
 import { useState } from 'react';
 import { useI18n } from '../../i18n/LocaleContext';
@@ -10,11 +11,6 @@ export function ReceivingSettings({ state, client }: { state: VoiceSnapshot; cli
   const budgetValue = Number(budget);
   const valid = /^\d*$/.test(budget) && budgetValue <= 1048576;
   const number = (value: number | null, divisor = 1) => value === null ? '—' : (value / divisor).toFixed(1);
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(client.connectionReport(), null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'dosvyazi-connection.json'; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   return <fieldset className="voice-quality-settings"><legend>{t('Receiving and connection')}</legend>
     <label>{t('Incoming video')}<select aria-label={t('Incoming video')} value={state.receiving} disabled={state.status !== 'Connected'} onChange={event => client.receiving(event.target.value as VoiceSnapshot['receiving'])}>
       <option value="all">{t('Cameras and shared screens')}</option><option value="screen">{t('Shared screens only')}</option><option value="none">{t('Do not receive video')}</option>
@@ -54,8 +50,7 @@ export function ReceivingSettings({ state, client }: { state: VoiceSnapshot; cli
       </li>)}</ul>}
       <p className="field-hint">{t('Compare capture, encoding and received FPS to investigate stutters. CPU is the browser’s encoder limitation signal, not total device CPU. Drops and completed freezes refer only to the shown interval; missing or stale counters are not zero. These indicators do not establish a cause by themselves.')}</p>
       <p className="field-hint">{t('This voice connection only: RTP payload, not total internet usage. Rates use sample deltas; counters reset on a new voice connection. Missing values are unavailable. No CPU or memory estimate is made.')}</p>
-      <button className="secondary-button" onClick={download}>{t('Save connection report')}</button>
-      <p className="field-hint">{t('The report contains settings and aggregate counters, without names, messages, addresses or access tokens. Nothing is uploaded.')}</p>
+      <VoiceDiagnostics />
     </details>
   </fieldset>;
 }

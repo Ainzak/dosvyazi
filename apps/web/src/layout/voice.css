@@ -107,3 +107,9 @@
 .voice-video-tile.is-fullscreen figcaption,
 .voice-video-tile:fullscreen figcaption { flex-shrink: 0; flex-wrap: wrap; }
 .voice-video-tile.is-fullscreen .voice-receive-toggle { flex-shrink: 0; }
+
+.voice-diagnostics { min-width: 0; max-width: 100%; padding: 14px; border: 1px solid var(--dv-line); border-radius: 12px; margin-block: 12px; overflow-wrap: anywhere; }
+.voice-diagnostics h3 { margin: 0 0 8px; }
+.voice-diagnostics ul { padding-inline-start: 20px; }
+.voice-diagnostics li + li { margin-top: 6px; }
+.voice-diagnostics pre { max-height: 240px; padding: 12px; overflow: auto; white-space: pre-wrap; background: var(--dv-ink); color: var(--dv-text); border-radius: 8px; font-size: 13px; }

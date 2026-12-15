@@ -1,3 +1,4 @@
+import { VoiceDiagnostics } from './VoiceDiagnostics';
 import { useSyncExternalStore } from 'react';
 import { useI18n } from '../../i18n/LocaleContext';
 import { useVoiceClient } from './VoiceContext';
@@ -24,6 +25,7 @@ export function VoiceVideoSettings() {
   const browserNoise = state.noiseEngine === 'browser';
   return <>
     {!inVoice && <p className="settings-notice" role="note">{t('Join a voice channel or call to change devices and audio processing. You can test your microphone here.')}</p>}
+    {inVoice && <VoiceDiagnostics />}
     {!inVoice && <MicrophoneCheck input={state.input} choose={id => client.inputPreference(id)} />}
     <div className="settings-columns">
       <label>{t('Microphone')}<select aria-label={t('Microphone device')} disabled={!connected || state.pushToTalk || state.changingAudio || (!browserNoise && !state.muted) || !!state.changingQuality} value={state.input} onChange={event => void client.device('audioinput', event.target.value)}><option value="default">{t('System default')}</option>{state.devices.filter(item => item.kind === 'audioinput' && item.deviceId !== 'default').map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || t('Microphone {value}', { value: i + 1 })}</option>)}</select></label>
