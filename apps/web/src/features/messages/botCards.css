@@ -1,0 +1,14 @@
+.bot-message-card {
+  display: grid;
+  gap: 8px;
+  max-width: 32rem;
+  margin-block: 8px;
+  padding: 14px 16px;
+  background: var(--dv-canvas);
+  border-inline-start: 3px solid var(--dv-accent);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.bot-message-card p { margin: 0; white-space: pre-wrap; color: var(--dv-muted); }
+.bot-message-card > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-message-card button { max-width: 100%; white-space: normal; }

@@ -74,7 +74,7 @@ test('context navigation, time-only invitations and channel creation', async ({ 
     await guest.getByRole('button', { name: 'Join community', exact: true }).click();
     await expect(guest.getByRole('heading', { name: 'Context navigation', exact: true })).toBeVisible();
     await communityMenu(guest);
-    await expect(guest.getByRole('link', { name: 'Community settings', exact: true })).toBeVisible();
+    await expect(guest.locator('.community-menu-panel').getByRole('link', { name: 'Community settings', exact: true })).toBeVisible();
     await expect(guest.getByRole('button', { name: 'Invite people', exact: true })).toHaveCount(0);
     await expect(guest.getByRole('button', { name: 'Create channel', exact: true })).toHaveCount(0);
     await expect(guest.getByRole('button', { name: 'Create voice channel', exact: true })).toHaveCount(0);

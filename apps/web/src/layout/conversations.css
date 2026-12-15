@@ -141,6 +141,14 @@
 .draft-references:empty { display: none; }
 .draft-references p { margin: 0; }
 .draft-references button { min-height: 36px; padding: 6px 10px; }
+.bot-command-form { display: grid; flex: 0 0 auto; gap: 12px; min-width: 0; max-height: min(45dvh, 360px); overflow: auto; padding: 12px; border: 1px solid var(--dv-line); border-radius: 8px; background: var(--dv-sidebar); overflow-wrap: anywhere; }
+.bot-command-form header, .bot-command-form p { margin: 0; }
+.bot-command-form header p { margin-top: 4px; color: var(--dv-muted); font-size: 13px; }
+.bot-command-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px; }
+.bot-command-fields label { display: grid; gap: 5px; min-width: 0; font-size: 13px; }
+.bot-command-fields input, .bot-command-fields select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--dv-line); border-radius: 7px; background: var(--dv-ink); color: var(--dv-text); font: inherit; font-size: 16px; }
+.bot-command-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-command-actions button { width: auto; margin: 0; }
 .reply-reference { margin: 4px 0; border-left: 3px solid var(--dv-accent); padding: 4px 10px; color: var(--dv-muted); font-size: 13px; overflow-wrap: anywhere; }
 .message-mentions { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .message-mentions a { color: var(--dv-accent); }

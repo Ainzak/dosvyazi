@@ -16,6 +16,9 @@ public sealed class VoiceRoomBinding
     public DateTimeOffset? CompletedAt { get; set; }
     public bool ControlUnavailable { get; set; }
     public DateTimeOffset NextCheckAt { get; set; }
+    public Guid? GatheringId { get; set; }
+    public DateTimeOffset? TemporaryStartsAt { get; set; }
+    public DateTimeOffset? TemporaryEndsAt { get; set; }
 }
 
 public sealed class VoiceLease
@@ -58,7 +61,7 @@ public sealed record VoiceLeaseRequest(Guid LeaseId);
 public sealed record VoiceJoinDto(string LeaseId, string Identity, string Generation, string Url, string Token, DateTimeOffset ExpiresAt, bool CanSpeak = true, bool CanShareScreen = false, bool CanUseCamera = false);
 public sealed record VoiceMemberDto(string Identity, string DisplayName, bool SpeakingAllowed, int AudioTracks);
 public sealed record VoiceStateDto(string Status, string Generation, string? OperationId, DateTimeOffset? CompletedAt,
-    bool ControlUnavailable, string? MyLeaseId, VoiceMemberDto[] Participants, bool CanConnect = true, bool CanSpeak = true, bool CanModerate = false, string? DeniedBy = null, bool DisconnectedByModerator = false, bool CanShareScreen = false, bool CanUseCamera = false);
+    bool ControlUnavailable, string? MyLeaseId, VoiceMemberDto[] Participants, bool CanConnect = true, bool CanSpeak = true, bool CanModerate = false, string? DeniedBy = null, bool DisconnectedByModerator = false, bool CanShareScreen = false, bool CanUseCamera = false, DateTimeOffset? ClosingAt = null);
 
 public sealed class VoiceOptions
 {

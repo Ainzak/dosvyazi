@@ -22,6 +22,24 @@ public sealed class VoiceReconciler(AppDbContext database, IVoiceGateway gateway
         if (!await database.Communities.FromSqlInterpolated($"SELECT * FROM \"Communities\" WHERE \"Id\" = {community} FOR UPDATE").AnyAsync(ct)) return;
         var room = await database.VoiceRooms.SingleOrDefaultAsync(item => item.CommunityId == community && item.ChannelId == channel, ct);
         if (room is null) return;
+        if (room.TemporaryEndsAt <= DateTimeOffset.UtcNow)
+        {
+            await database.VoiceLeases.Where(l => l.CommunityId == community && l.ChannelId == channel && l.Active)
+                .ExecuteUpdateAsync(update => update.SetProperty(l => l.Active, false), ct);
+            try
+            {
+                await gateway.DeleteRoomAsync(new VoiceRoom(room.Id, room.Generation), ct);
+                var retired = await database.RetiredVoiceRooms.Where(r => r.RoomId == room.Id && r.CommunityId == community).ToArrayAsync(ct);
+                foreach (var item in retired) await gateway.DeleteRoomAsync(new VoiceRoom(item.RoomId, item.Generation), ct);
+                database.RetiredVoiceRooms.RemoveRange(retired);
+                room.NextCheckAt = DateTimeOffset.MaxValue;
+            }
+            catch (VoiceGatewayException) { room.NextCheckAt = DateTimeOffset.UtcNow.AddSeconds(3); }
+            await database.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return;
+        }
+        if (room.TemporaryStartsAt > DateTimeOffset.UtcNow) return;
         if (options.Value.AdmissionRequired && !room.AdmissionProtected) VoiceTransitions.Request(room);
         if (room.AdmissionAttempt is not null)
         {
@@ -127,6 +145,7 @@ public sealed class VoiceReconciler(AppDbContext database, IVoiceGateway gateway
             !await database.VoiceLeases.AnyAsync(item => item.CommunityId == community && item.ChannelId == channel && item.Active, ct) &&
             await GrantsExpiredAsync(community, channel, room.Generation, ct);
         room.NextCheckAt = DateTimeOffset.UtcNow + (quiescent ? IdleRecheck : TimeSpan.FromSeconds(room.ControlUnavailable ? 3 : 1));
+        if (room.TemporaryEndsAt is DateTimeOffset end && room.NextCheckAt > end) room.NextCheckAt = end;
         await database.SaveChangesAsync(ct);
         await controlTransaction.CommitAsync(ct);
     }

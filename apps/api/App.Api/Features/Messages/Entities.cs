@@ -10,8 +10,13 @@ public sealed class Message
     public Guid Id { get; set; }
     public Guid ChannelId { get; set; }
     public TextChannel Channel { get; set; } = null!;
-    public Guid AuthorId { get; set; }
-    public AppUser Author { get; set; } = null!;
+    public Guid? AuthorId { get; set; }
+    public AppUser? Author { get; set; }
+    public string? BotCardJson { get; set; }
+    public Guid? BotInstallationId { get; set; }
+    public string? BotAuthorName { get; set; }
+    public string PublicAuthorId => (AuthorId ?? BotInstallationId)!.Value.ToString();
+    public string AuthorName => Author?.DisplayName ?? BotAuthorName ?? "";
     public Guid ClientMessageId { get; set; }
     public long Sequence { get; set; }
     public string Content { get; set; } = string.Empty;

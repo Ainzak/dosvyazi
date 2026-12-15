@@ -116,14 +116,31 @@ export async function communityMenu(page: Page) {
 }
 
 export async function communityOverview(page: Page) {
-  if (/^\/communities\/[^/]+\/?$/.test(new URL(page.url()).pathname)) return;
-  await communityMenu(page);
-  await page.getByRole('link', { name: 'Community settings', exact: true }).click();
-  await closeWorkspaceNavigation(page);
+  const match = new URL(page.url()).pathname.match(/^\/communities\/([^/]+)/);
+  if (!match || new URL(page.url()).pathname === '/communities/' + match[1]) return;
+  await page.goto('/communities/' + match[1]);
+}
+
+export async function communitySection(page: Page, name: string) {
+  const dialog = page.locator('.community-settings');
+  if (!await dialog.isVisible()) {
+    await communityMenu(page);
+    await page.locator('.community-menu-panel a[href$="#community-settings"]').click();
+  }
+  if (await dialog.locator('.settings-back').isVisible()) {
+    if (await dialog.locator('.access-editor .about-link').isVisible()) await dialog.locator('.access-editor .about-link').click();
+    await dialog.locator('.settings-back').click();
+  }
+  await dialog.locator('.settings-nav').getByRole('button', { name, exact: true }).click();
+}
+
+export async function closeCommunitySettings(page: Page) {
+  await page.locator('.community-settings .settings-close button').click();
+  await expect(page.locator('.community-settings')).toHaveCount(0);
 }
 
 export async function createInvitation(page: Page) {
-  await communityOverview(page); await communityMenu(page);
+  await communityMenu(page);
   await page.getByRole('button', { name: 'Invite people', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite people', exact: true });
   await dialog.getByRole('button', { name: 'Create invitation', exact: true }).click();

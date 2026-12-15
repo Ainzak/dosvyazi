@@ -25,8 +25,9 @@ public static class MessageNavigation
     {
         Guid? replyAuthor = null;
         if (message.ReplyToId.HasValue)
-            replyAuthor = await db.Messages.Where(m => m.Id == message.ReplyToId && m.ChannelId == channel.Id && !m.Deleted).Select(m => (Guid?)m.AuthorId).SingleOrDefaultAsync(ct)
-                ?? throw new CommunityFailure(404, "Reply source is unavailable.");
+            replyAuthor = (await db.Messages.Where(m => m.Id == message.ReplyToId && m.ChannelId == channel.Id && !m.Deleted)
+                .Select(m => new { m.AuthorId }).SingleOrDefaultAsync(ct)
+                ?? throw new CommunityFailure(404, "Reply source is unavailable.")).AuthorId;
         foreach (var user in message.MentionUserIds)
             if (!(await ChannelAccess.ResolveAsync(db, channel.CommunityId, channel, user, ct)).View)
                 throw new CommunityFailure(422, "A mentioned member cannot view this conversation.");

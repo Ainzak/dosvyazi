@@ -84,6 +84,7 @@ export function VoiceDock({ audioButtons = true }: { audioButtons?: boolean }) {
     {connected && state.playbackBlocked && <div className="voice-playback-notice"><p role="status">{t('Your browser blocked other participants’ audio. Allow playback to hear them. This does not play your own microphone.')}</p><button className="primary-button" disabled={state.startingPlayback} onClick={() => void client.playback()}>{t(state.startingPlayback ? 'Starting playback…' : 'Allow audio playback')}</button></div>}
     {!settingsOpen && state.noiseSuppressionError && <p role="alert">{t(state.noiseSuppressionError)}</p>}
     {!settingsOpen && state.enhancedNoiseError && <p role="alert">{t(state.enhancedNoiseError)}</p>}
+    {state.closingAt && state.community && <p role="alert" className="voice-notice">{t('Gathering ended. Voice disconnects at {value}.', { value: new Date(state.closingAt).toLocaleTimeString() })}</p>}
     {state.error && <p role="alert" className="form-error">{t(state.error)}</p>}
   </section>;
 }

@@ -4,7 +4,7 @@ namespace App.Api.Features.Messages;
 
 public sealed record SendMessageRequest(Guid ClientMessageId, [Required, StringLength(4000, MinimumLength = 1)] string Content, Guid? ReplyToId = null, Guid[]? MentionUserIds = null);
 public sealed record MessageDto(string Id, string ChannelId, string AuthorId, string AuthorName, string ClientMessageId,
-    string Sequence, string Content, DateTimeOffset CreatedAt, string Version = "1", DateTimeOffset? UpdatedAt = null, bool Deleted = false, AttachmentDto? Attachment = null, ReactionDto[]? Reactions = null, string? ReplyToId = null, string[]? MentionUserIds = null);
+    string Sequence, string Content, DateTimeOffset CreatedAt, string Version = "1", DateTimeOffset? UpdatedAt = null, bool Deleted = false, AttachmentDto? Attachment = null, ReactionDto[]? Reactions = null, string? ReplyToId = null, string[]? MentionUserIds = null, string AuthorKind = "user", App.Api.Features.Integrations.BotCard? Card = null);
 public sealed record ReactionDto(string Emoji, int Count, bool Mine);
 public sealed record ReactionRequest(Guid ClientRequestId, [Required, StringLength(80)] string Emoji, bool Active);
 public sealed record ReadStateRequest([Required] string Sequence);

@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod push_to_talk;
+mod game_detection;
+mod game_presence;
 
 use tauri::webview::NewWindowResponse;
 use tauri::{Url, WebviewUrl, WebviewWindowBuilder};
@@ -15,7 +17,7 @@ fn permits_navigation(url: &Url, application_url: &Url) -> bool {
         && url.password().is_none()
 }
 
-/// Keeps the original push-to-talk command available to older web clients.
+/// Compatibility command for older web clients.
 /// Invalid codes are refused and key changes are rate-limited (see `push_to_talk`).
 #[tauri::command]
 fn set_push_to_talk(state: tauri::State<push_to_talk::Shared>, binding: Option<push_to_talk::BindingInput>) -> bool {
@@ -49,7 +51,11 @@ fn main() {
     let push_to_talk = push_to_talk::Shared::default();
     tauri::Builder::default()
         .manage(push_to_talk.clone())
-        .invoke_handler(tauri::generate_handler![set_push_to_talk, set_microphone_shortcut_v2])
+        .invoke_handler(tauri::generate_handler![
+            set_push_to_talk, set_microphone_shortcut_v2,
+            game_detection::game_detection_available, game_detection::windows_game_processes,
+            game_presence::windows_game_presence_v1,
+        ])
         .setup(move |app| {
             push_to_talk::spawn(app.handle().clone(), push_to_talk.clone());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start.clone()))

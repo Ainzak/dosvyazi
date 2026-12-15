@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote-game-detection",
+  "description": "The Dosvyazi main window can discover running Windows games.",
+  "windows": ["main"],
+  "remote": { "urls": [
+    "https://dosvyazi.ai-b2b-saas-67-ipo-elon-musk.duckdns.org/*",
+    "http://127.0.0.1:5173/*"
+  ] },
+  "permissions": ["allow-game-detection-available", "allow-windows-game-processes", "allow-windows-game-presence-v1"]
+}

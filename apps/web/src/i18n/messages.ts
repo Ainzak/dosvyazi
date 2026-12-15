@@ -10,10 +10,12 @@ import { russianAdministration } from './administration';
 import { russianThreads } from './threads';
 import { russianSidebar } from './sidebar';
 import { russianSettings } from './settings';
+import { russianGames } from './games';
 // English source text is the catalog key. User content is never translated.
 export type Locale = 'en' | 'ru';
 export const russian: Readonly<Record<string, string>> = {
   ...russianUsability,
+  ...russianGames,
   ...russianAdministration,
   ...russianThreads, ...russianForums,
   'Loaded history window': 'Окно загруженной истории',
@@ -403,9 +405,9 @@ export const russian: Readonly<Record<string, string>> = {
   "ManageInvites": "Управлять приглашениями",
   "KickMembers": "Исключать участников",
   "BanMembers": "Блокировать участников",
-  "ConnectVoice": "Входить в голос",
-  "SpeakVoice": "Говорить в голосе",
-  "ModerateVoice": "Модерировать голос",
+  "ConnectVoice": "Входить в голосовые каналы",
+  "SpeakVoice": "Говорить в голосовых каналах",
+  "ModerateVoice": "Модерировать голосовые каналы",
   "Your browser blocked other participants’ audio. Allow playback to hear them. This does not play your own microphone.": "Браузер заблокировал звук других участников. Разрешите воспроизведение, чтобы слышать их. Это не прослушивание своего микрофона.",
   "Starting playback…": "Включаем воспроизведение…",
   "Allow audio playback": "Разрешить воспроизведение",

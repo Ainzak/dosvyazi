@@ -30,6 +30,21 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
         return new(channel.Id.ToString(), channel.Name, category, access.Send, access.SendDeniedBy, access.Has(ChannelAccess.ManageMessages), channel.Kind);
     }
 
+    public async Task<ChannelSummary[]> ListVisibleTextChannelsAsync(Guid community, Guid user, CancellationToken ct)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await LockAsync(community, ct);
+        if (!await database.Memberships.AnyAsync(m => m.CommunityId == community && m.UserId == user && m.Status == "Active", ct))
+            throw Missing();
+        var channels = await database.TextChannels.AsNoTracking().Where(c => c.CommunityId == community && c.Kind == "Text" && c.ParentChannelId == null)
+            .OrderBy(c => c.Name).ThenBy(c => c.Id).ToArrayAsync(ct);
+        var visible = new List<ChannelSummary>();
+        foreach (var channel in channels)
+            if (await VisibleAsync(community, channel, user, ct) is { } summary) visible.Add(summary);
+        await transaction.CommitAsync(ct);
+        return visible.ToArray();
+    }
+
     public async Task<CommunityDetails> GetAsync(Guid id, Guid user, CancellationToken cancellationToken)
     {
         await using var tx = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
@@ -42,7 +57,10 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
         var permissions = await ChannelAccess.BaseAsync(database, id, user, cancellationToken);
         var voice = await ChannelAccess.VoiceAsync(database, id, user, cancellationToken);
         var voiceChannels = new List<VoiceChannelSummary>();
-        foreach (var room in await database.VoiceRooms.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.ChannelId != id).ThenBy(r => r.Name).ThenBy(r => r.ChannelId).ToArrayAsync(cancellationToken))
+        var currentTime = DateTimeOffset.UtcNow;
+        foreach (var room in await database.VoiceRooms.AsNoTracking().Where(r => r.CommunityId == id &&
+            (r.TemporaryEndsAt == null || (r.TemporaryStartsAt <= currentTime && r.TemporaryEndsAt > currentTime)))
+            .OrderBy(r => r.ChannelId != id).ThenBy(r => r.Name).ThenBy(r => r.ChannelId).ToArrayAsync(cancellationToken))
         {
             var access = await ChannelAccess.VoiceAsync(database, id, room.ChannelId, user, cancellationToken);
             if (!access.View) continue;
@@ -260,7 +278,7 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
         var community = await LockAsync(id, ct);
         await ManagementAsync(community, user, ct, ChannelAccess.ManageRoles);
         var result = await database.AuditEntries.AsNoTracking().Where(a => a.CommunityId == id).OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).Take(100)
-            .Join(database.Users, a => a.ActorId, u => u.Id, (a, u) => new AuditDto(a.Id.ToString(), u.DisplayName, a.Action, a.TargetId.ToString(), a.CreatedAt)).ToArrayAsync(ct);
+            .Join(database.Users, a => a.ActorId, u => u.Id, (a, u) => new AuditDto(a.Id.ToString(), u.DisplayName, a.Action, a.TargetId.ToString(), a.CreatedAt, a.BotInstallationId)).ToArrayAsync(ct);
         await tx.CommitAsync(ct);
         return result;
     }

@@ -26,10 +26,10 @@ export async function readJson<T>(response: Response): Promise<T> {
   return response.status === 204 ? undefined as T : response.json();
 }
 
-export async function mutateApi<T>(path: string, method: string, body?: unknown): Promise<T> {
+export async function mutateApi<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   // Antiforgery request tokens are identity-bound; do not reuse tokens after account changes.
-  const token = await readJson<components['schemas']['CsrfResponse']>(await callApi('/api/v1/account/csrf'));
-  return readJson<T>(await callApi(path, { method,
+  const token = await readJson<components['schemas']['CsrfResponse']>(await callApi('/api/v1/account/csrf', { signal: signal ?? null }));
+  return readJson<T>(await callApi(path, { method, signal: signal ?? null,
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token.requestToken },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
 }

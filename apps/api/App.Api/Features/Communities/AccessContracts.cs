@@ -13,4 +13,4 @@ public sealed record AccessPolicy(string Version, RolePolicy[] Roles, CategoryPo
     VoiceChannelPolicy[]? VoiceChannels = null);
 public sealed record SaveAccessRequest(Guid ClientRequestId, [Required] AccessPolicy Policy);
 public sealed record AccessSaved(string Version, string AppliedVersion);
-public sealed record AuditDto(string Id, string ActorName, string Action, string TargetId, DateTimeOffset CreatedAt);
+public sealed record AuditDto(string Id, string ActorName, string Action, string TargetId, DateTimeOffset CreatedAt, Guid? BotInstallationId = null);

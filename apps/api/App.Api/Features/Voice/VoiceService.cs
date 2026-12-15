@@ -173,7 +173,8 @@ public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, I
         }
         await transaction.CommitAsync(ct);
         return new(room.Status, room.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture), room.OperationId?.ToString(), room.CompletedAt,
-            unavailable, mine?.ToString(), participants, access.Connect, access.Speak, access.Has(ChannelAccess.ModerateVoice), access.VoiceDeniedBy, disconnected, access.ShareScreen, access.UseCamera);
+            unavailable, mine?.ToString(), participants, access.Connect, access.Speak, access.Has(ChannelAccess.ModerateVoice), access.VoiceDeniedBy, disconnected, access.ShareScreen, access.UseCamera,
+            mine.HasValue && mine == leaseId && room.GatheringId.HasValue && room.TemporaryEndsAt < DateTimeOffset.MaxValue ? room.TemporaryEndsAt : null);
     }
 
     public async Task<bool> DisconnectAsync(Guid community, VoiceLeaseRequest request, ClaimsPrincipal principal, CancellationToken ct, Guid? channelId = null)

@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using App.Api.Features.Accounts;
 using App.Api.Features.Communities;
 using App.Api.Features.Messages;
+using App.Api.Features.Integrations;
 using App.Api.Features.Voice;
 using App.Api.Features.Gatherings;
 using App.Api.Features.DirectMessages;
+using App.Api.Features.Games;
 
 namespace App.Api.Infrastructure.Persistence;
 
@@ -26,6 +28,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<DirectEvent> DirectEvents => Set<DirectEvent>();
     public DbSet<DirectReadState> DirectReadStates => Set<DirectReadState>();
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<CatalogGame> CatalogGames => Set<CatalogGame>();
+    public DbSet<ProfileGame> ProfileGames => Set<ProfileGame>();
+    public DbSet<GameActivity> GameActivities => Set<GameActivity>();
     public DbSet<DirectCommand> DirectCommands => Set<DirectCommand>();
     public DbSet<UserSession> Sessions => Set<UserSession>();
     public DbSet<Community> Communities => Set<Community>();
@@ -41,6 +46,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<CommunityInvite> CommunityInvites => Set<CommunityInvite>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<BotInstallation> BotInstallations => Set<BotInstallation>();
+    public DbSet<BotApplication> BotApplications => Set<BotApplication>();
+    public DbSet<McpGrant> McpGrants => Set<McpGrant>();
+    public DbSet<McpAccountGrant> McpAccountGrants => Set<McpAccountGrant>();
+    public DbSet<BotChangePlan> BotChangePlans => Set<BotChangePlan>();
+    public DbSet<BotCommand> BotCommands => Set<BotCommand>();
+    public DbSet<BotInteraction> BotInteractions => Set<BotInteraction>();
     public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
     public DbSet<Gathering> Gatherings => Set<Gathering>();
     public DbSet<GatheringInvite> GatheringInvites => Set<GatheringInvite>();
@@ -70,6 +82,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        GameModel.Configure(builder);
         App.Api.Features.Stickers.StickerModel.Configure(builder);
         DirectModel.Configure(builder);
         DirectCallModel.Configure(builder);
@@ -226,7 +239,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             room.HasKey(item => item.ChannelId);
             room.HasAlternateKey(item => new { item.CommunityId, item.ChannelId });
             room.Property(item => item.Name).HasMaxLength(80);
-            room.HasIndex(item => new { item.CommunityId, item.Name }).IsUnique();
+            room.HasIndex(item => new { item.CommunityId, item.Name }).IsUnique().HasFilter("\"TemporaryEndsAt\" IS NULL");
             room.HasIndex(item => item.Id).IsUnique();
             room.HasIndex(item => item.NextCheckAt);
             room.Property(item => item.Status).HasMaxLength(10);
@@ -254,12 +267,76 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             room.HasKey(item => new { item.RoomId, item.Generation });
             room.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
         });
+        builder.Entity<BotInstallation>(bot =>
+        {
+            bot.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            bot.HasOne<BotApplication>().WithMany().HasForeignKey(item => item.ApplicationId).OnDelete(DeleteBehavior.Restrict);
+            bot.HasIndex(item => new { item.ApplicationId, item.CommunityId }).IsUnique().HasFilter("\"ApplicationId\" IS NOT NULL AND \"DisabledAt\" IS NULL");
+            bot.HasIndex(item => new { item.CommunityId, item.RequestId }).IsUnique();
+            bot.Property(item => item.Name).HasMaxLength(40);
+            bot.Property(item => item.TokenHash).HasMaxLength(64);
+        });
+        builder.Entity<BotApplication>(app =>
+        {
+            app.HasOne<AppUser>().WithMany().HasForeignKey(item => item.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            app.HasIndex(item => new { item.OwnerId, item.RequestId }).IsUnique();
+            app.Property(item => item.Name).HasMaxLength(40);
+            app.Property(item => item.Description).HasMaxLength(180);
+            app.Property(item => item.TokenHash).HasMaxLength(64);
+            app.Property(item => item.CommandDefinitions).HasColumnType("jsonb");
+        });
+        builder.Entity<McpGrant>(grant =>
+        {
+            grant.HasOne<BotInstallation>().WithMany().HasForeignKey(item => item.BotId).OnDelete(DeleteBehavior.Restrict);
+            grant.HasIndex(item => new { item.CommunityId, item.ExpiresAt });
+            grant.Property(item => item.ClientId).HasMaxLength(100);
+            grant.Property(item => item.SecurityStamp).HasMaxLength(256);
+        });
+        builder.Entity<McpAccountGrant>(grant =>
+        {
+            grant.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+            grant.HasIndex(item => new { item.UserId, item.ExpiresAt });
+            grant.Property(item => item.ClientId).HasMaxLength(100);
+            grant.Property(item => item.SecurityStamp).HasMaxLength(256);
+        });
+        builder.Entity<BotCommand>(command =>
+        {
+            command.HasKey(item => new { item.BotId, item.Name });
+            command.HasOne<BotInstallation>().WithMany().HasForeignKey(item => item.BotId).OnDelete(DeleteBehavior.Restrict);
+            command.Property(item => item.Name).HasMaxLength(32);
+            command.Property(item => item.Definition).HasColumnType("jsonb");
+        });
+        builder.Entity<BotInteraction>(interaction =>
+        {
+            interaction.HasOne<BotInstallation>().WithMany().HasForeignKey(item => item.BotId).OnDelete(DeleteBehavior.Restrict);
+            interaction.HasIndex(item => new { item.BotId, item.Sequence }).IsUnique();
+            interaction.HasIndex(item => new { item.BotId, item.CallerId, item.RequestId }).IsUnique();
+            interaction.HasIndex(item => item.CreatedAt);
+            interaction.Property(item => item.CommandName).HasMaxLength(32);
+            interaction.Property(item => item.Arguments).HasColumnType("jsonb");
+            interaction.Property(item => item.Response).HasMaxLength(4000);
+            interaction.Property(item => item.Sequence).UseIdentityAlwaysColumn();
+        });
+        builder.Entity<BotChangePlan>(plan =>
+        {
+            plan.HasOne<BotInstallation>().WithMany().HasForeignKey(item => item.BotId).OnDelete(DeleteBehavior.Restrict);
+            plan.HasIndex(item => new { item.BotId, item.RequestId }).IsUnique();
+            plan.HasIndex(item => new { item.CommunityId, item.ExpiresAt });
+            plan.HasIndex(item => new { item.BotId, item.ApplyRequestId }).IsUnique();
+            plan.Property(item => item.RequestHash).HasMaxLength(64);
+            plan.Property(item => item.Changes).HasColumnType("jsonb");
+        });
         builder.Entity<Message>(message =>
         {
             message.Property(item => item.Content).HasMaxLength(4000).IsRequired();
             message.HasOne(item => item.Channel).WithMany().HasForeignKey(item => item.ChannelId).OnDelete(DeleteBehavior.Restrict);
             message.HasOne(item => item.Author).WithMany().HasForeignKey(item => item.AuthorId).OnDelete(DeleteBehavior.Restrict);
             message.HasIndex(item => new { item.AuthorId, item.ChannelId, item.ClientMessageId }).IsUnique();
+            message.HasOne<BotInstallation>().WithMany().HasForeignKey(item => item.BotInstallationId).OnDelete(DeleteBehavior.Restrict);
+            message.HasIndex(item => new { item.BotInstallationId, item.ChannelId, item.ClientMessageId }).IsUnique();
+            message.Property(item => item.BotAuthorName).HasMaxLength(40);
+            message.ToTable(table => table.HasCheckConstraint("CK_Messages_OneAuthor",
+                "(\"AuthorId\" IS NOT NULL AND \"BotInstallationId\" IS NULL AND \"BotAuthorName\" IS NULL) OR (\"AuthorId\" IS NULL AND \"BotInstallationId\" IS NOT NULL AND \"BotAuthorName\" IS NOT NULL)"));
             message.HasIndex(item => new { item.ChannelId, item.Sequence }).IsUnique();
             message.HasAlternateKey(item => new { item.Id, item.ChannelId });
             message.Property(item => item.OriginalContentHash).HasMaxLength(64);

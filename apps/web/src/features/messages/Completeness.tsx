@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { CheckCheck, Search } from 'lucide-react';
 import { WorkspaceHeaderTarget } from '../../layout/WorkspaceHeader';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { MessageAuthor } from './MessageAuthor';
 import { useI18n } from '../../i18n/LocaleContext';
 import { communityKeys } from '../../api/communities';
 import { react, search, getRead, markRead, listEmoji, emojiImage, createEmoji, removeEmoji } from '../../api/completeness';
@@ -32,7 +32,7 @@ export function MessageExtras({ user, community, channel, watermark }: { user: s
     {searchOpen && <div className="channel-search" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); closeSearch(); } }}><form onSubmit={event => { event.preventDefault(); setBefore(undefined); setTerm(query.trim()); }}><label htmlFor="message-search">{t('Search this channel')}</label><input id="message-search" required maxLength={200} value={query} onChange={event => setQuery(event.target.value)} /><button className="secondary-button">{t('Search')}</button></form>
     <button className="secondary-button" onClick={closeSearch}>{t('Close search')}</button>
     {term && <>{results.isPending && <p role="status">{t('Searching…')}</p>}{results.isError && <><p role="alert">{t(results.error.message)}</p><button onClick={() => void results.refetch()}>{t('Retry search')}</button></>}
-      {visible?.messages.length === 0 && <p>{t('No matching messages.')}</p>}<ul className="search-results">{visible?.messages.map(m => <li key={m.id}><Link to={`/profiles/${m.authorId}`}>{m.authorName}</Link><p>{m.content}</p><small>{m.attachment?.name}</small></li>)}</ul>{visible?.hasMore && <button onClick={() => setBefore(visible.before ?? undefined)}>{t('Older results')}</button>}</>}</div>}
+      {visible?.messages.length === 0 && <p>{t('No matching messages.')}</p>}<ul className="search-results">{visible?.messages.map(m => <li key={m.id}><MessageAuthor message={m} /><p>{m.content}</p><small>{m.attachment?.name}</small></li>)}</ul>{visible?.hasMore && <button onClick={() => setBefore(visible.before ?? undefined)}>{t('Older results')}</button>}</>}</div>}
   </section>;
 }
 export function MessageContent({ content, community, user }: { content: string; community: string; user: string }) {
@@ -58,8 +58,8 @@ export function EmojiManager({ community, user, canManage }: { community: string
   const refresh = () => client.invalidateQueries({ queryKey: emojiKey(user, community) });
   const upload = useMutation({ mutationFn: (data: FormData) => { const file = data.get('file') as File; const name = String(data.get('name')); if (command.current.payload !== name || command.current.file?.name !== file.name || command.current.file?.lastModified !== file.lastModified) command.current = { payload: name, file, id: crypto.randomUUID() }; return createEmoji(community, command.current.id, name, file); }, onSuccess: async () => { command.current.payload = ''; await refresh(); } });
   const remove = useMutation({ mutationFn: (id: string) => removeEmoji(community, id), onSuccess: refresh });
-  return <details className="about-panel emoji-management"><summary>{t('Custom emoji')}</summary>{list.isPending && <p role="status">{t('Loading emoji…')}</p>}{list.isError && <p role="alert">{t(list.error.message)}</p>}{list.data?.length === 0 && <p>{t('No custom emoji yet.')}</p>}<ul className="management-list">{list.data?.map(e => <li key={e.id}><span><img width="24" height="24" src={emojiImage(community, e.id)} alt={e.name} /> :{e.name}:</span>{canManage && <button className="secondary-button" aria-label={`${t('Remove emoji')} ${e.name}`} disabled={remove.isPending} onClick={() => remove.mutate(e.id)}>{t('Remove emoji')}</button>}</li>)}</ul>
+  return <section className="about-panel emoji-management">{list.isPending && <p role="status">{t('Loading emoji…')}</p>}{list.isError && <p role="alert">{t(list.error.message)}</p>}{list.data?.length === 0 && <p>{t('No custom emoji yet.')}</p>}<ul className="management-list">{list.data?.map(e => <li key={e.id}><span><img width="24" height="24" src={emojiImage(community, e.id)} alt={e.name} /> :{e.name}:</span>{canManage && <button className="secondary-button" aria-label={`${t('Remove emoji')} ${e.name}`} disabled={remove.isPending} onClick={() => remove.mutate(e.id)}>{t('Remove emoji')}</button>}</li>)}</ul>
     {canManage && <form className="emoji-upload" onSubmit={event => { event.preventDefault(); upload.mutate(new FormData(event.currentTarget)); }}><label htmlFor="emoji-name">{t('Emoji name')}</label><input id="emoji-name" name="name" required pattern="[a-z0-9_]{2,32}" maxLength={32} disabled={upload.isPending} /><label htmlFor="emoji-file">{t('Emoji PNG')}</label><input id="emoji-file" name="file" type="file" accept=".png" required disabled={upload.isPending} /><p className="field-hint">{t('PNG up to 256 KiB and 256 by 256 pixels. Names use lowercase letters, digits and underscores.')}</p><button className="primary-button" disabled={upload.isPending}>{t(upload.isPending ? 'Sending…' : 'Upload emoji')}</button></form>}
     {upload.isError && <p role="alert">{t(upload.error.message)}</p>}{remove.isError && <p role="alert">{t(remove.error.message)}</p>}
-  </details>;
+  </section>;
 }

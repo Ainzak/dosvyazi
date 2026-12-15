@@ -25,6 +25,7 @@ public sealed partial class GatheringService
             var invite = g.Invites.SingleOrDefault(i => i.UserId == r.UserId && i.Active && i.State == "Accepted") ?? throw new CommunityFailure(422, "Choose an accepted participant before assigning a place.");
             if (r.Confirmed && !invite.HasSeat && g.Capacity is int cap && 1 + g.Invites.Count(i => i.Active && i.State == "Accepted" && i.HasSeat) >= cap)
                 throw new CommunityFailure(409, "There are no free places. Change the limit or move someone to reserve first.");
+            if (!r.Confirmed) invite.ReadyFor = null;
             invite.HasSeat = r.Confirmed; g.Version++; Command(g, user, r.ClientRequestId, hash); Changed(g, user, "place"); await db.SaveChangesAsync(ct);
         }
         var result = await Dto(g, user, ct); await tx.CommitAsync(ct); return result;
@@ -111,11 +112,15 @@ public sealed partial class GatheringService
                 var material = p.Kind == "Time" ? o.StartAt != g.StartAt : o.Game != g.Game;
                 if (material)
                 {
+                    if (g.VoiceEnabled && g.StartAt.AddMinutes(-10) <= clock.GetUtcNow())
+                        throw new CommunityFailure(409, "Close this gathering before rescheduling an open room.");
+                    g.ReadyCheckId = null;
                     reconfirm = true;
                     if (g.Revision >= 100) throw new CommunityFailure(409, "This gathering has reached its revision limit.");
                     Archive(g); g.Revision++; foreach (var i in g.Invites) { i.State = "Pending"; i.HasSeat = false; }
                     await ResetPreparation(g, [], true, false, ct); await ResetAttendance(g, [], true, false, ct);
                     if (p.Kind == "Time") { g.StartAt = o.StartAt!.Value; g.LocalStart = o.LocalStart; g.TimeZoneId = o.TimeZoneId; } else g.Game = o.Game;
+                    await SyncRoom(g, ct);
                 }
                 p.SelectedOptionId = o.Id;
             }

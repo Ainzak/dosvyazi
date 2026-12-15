@@ -1,11 +1,46 @@
 import { useI18n } from '../../i18n/LocaleContext';
 import { LanguageSwitcher } from '../../i18n/LanguageProvider';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowRight, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { login, logout, register, sessionKey, updateProfile } from '../../api/accounts';
 import type { UserProfile } from '../../api/accounts';
 import { useSession } from './useSession';
+import { useEffect } from 'react';
+import { callApi, mutateApi, readJson } from '../../api/http';
+import type { components } from '../../api/schema';
+
+function mcpReturnPath(search: string) {
+  const path = new URLSearchParams(search).get('mcpReturn');
+  return path && path.length < 4096 && path.startsWith('/oauth/mcp/authorize?') ? path : null;
+}
+
+function AccountAiConnections({ user }: { user: string }) {
+  const { t, locale } = useI18n();
+  const cache = useQueryClient();
+  const key = ['private', user, 'account-mcp-grants'];
+  const path = '/api/v1/account/mcp-grants';
+  const connections = useQuery({ queryKey: key,
+    queryFn: ({ signal }) => callApi(path, { signal }).then(readJson<components['schemas']['McpAccountGrantsResult']>), retry: false });
+  const revoke = useMutation({
+    mutationFn: (id: string) => mutateApi<void>(`${path}/${id}`, 'DELETE'),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: key }); },
+  });
+  if (!connections.data?.enabled && !connections.error) return null;
+  return <section className="settings-surface integration-stack" aria-label={t('AI chat access')}>
+    <h2>{t('AI chat access')}</h2>
+    {(connections.error || revoke.error) && <p role="alert">{t((connections.error ?? revoke.error)!.message)}</p>}
+    {connections.data?.grants.length === 0 && <p>{t('No AI clients can read your community chats.')}</p>}
+    <ul className="integration-stack integration-bot-list">{connections.data?.grants.map(grant =>
+      <li key={grant.id} className="integration-stack integration-card">
+        <strong>{grant.clientName}</strong>
+        {grant.communityNames.length > 0 && <p>{grant.communityNames.join(', ')}</p>}
+        <p>{t('Key expires')} <time dateTime={grant.expiresAt}>{new Date(grant.expiresAt).toLocaleString(locale)}</time></p>
+        <div className="integration-actions"><button type="button" className="secondary-button" disabled={revoke.isPending}
+          onClick={() => revoke.mutate(grant.id)}>{t('Disconnect AI client')}</button></div>
+      </li>)}</ul>
+  </section>;
+}
 
 function Profile({ user }: { user: UserProfile }) {
   const { t } = useI18n();
@@ -31,7 +66,8 @@ function Profile({ user }: { user: UserProfile }) {
     </form></section><aside className="account-settings-aside"><section className="settings-surface"><h2>{t('Your public profile')}</h2><p className="field-hint">{t('Share your games, interests and what you are looking for with other signed-in users.')}</p><Link className="secondary-button profile-edit-link" to={`/profiles/${user.id}`}>{t('Edit games, interests and profile details')}<ArrowRight size={18} aria-hidden="true" /></Link></section>
     <section className="settings-surface"><h2>{t('Account security')}</h2><Link className="settings-text-link" to="/forgot-password">{t('Forgot your password?')}</Link><div className="account-security"><ShieldCheck size={17} aria-hidden="true" /><span>{t("Sign out when you finish on a shared device.")}</span></div>
     {signOut.isError && <p role="alert" className="form-error">{t(signOut.error.message)}</p>}
-    <button className="sign-out-button" onClick={() => signOut.mutate()} disabled={signOut.isPending || update.isPending}><LogOut size={16} aria-hidden="true" />{signOut.isPending ? t("Signing out…") : t("Sign out")}</button></section></aside></div>
+    <button className="sign-out-button" onClick={() => signOut.mutate()} disabled={signOut.isPending || update.isPending}><LogOut size={16} aria-hidden="true" />{signOut.isPending ? t("Signing out…") : t("Sign out")}</button></section>
+    <AccountAiConnections user={user.id} /></aside></div>
   </section>;
 }
 
@@ -40,7 +76,8 @@ function SignInForm({ mode }: { mode: 'login' | 'register' }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate(); const location = useLocation();
   const destination = (location.state as { returnTo?: unknown } | null)?.returnTo;
-  const returnTo = typeof destination === 'string' && /^\/invite\/[a-f0-9]{64}$/.test(destination) ? destination : '/account';
+  const returnTo = typeof destination === 'string' && (/^\/invite\/[a-f0-9]{64}$/.test(destination) ||
+    /^\/bot-applications\/[a-f0-9-]{36}\/install$/.test(destination)) ? destination : '/account';
   const isRegister = mode === 'register';
   const submit = useMutation({ mutationFn: (data: FormData) => {
     const credentials = { email: String(data.get('email') ?? ''), password: String(data.get('password') ?? '') };
@@ -48,7 +85,9 @@ function SignInForm({ mode }: { mode: 'login' | 'register' }) {
   }, onSuccess: async profile => {
     await queryClient.cancelQueries({ queryKey: sessionKey });
     queryClient.setQueryData(sessionKey, profile);
-    navigate(returnTo);
+    const mcpReturn = mcpReturnPath(location.search);
+    if (mcpReturn) window.location.assign(mcpReturn);
+    else navigate(returnTo);
   } });
   return <section className="account-card"><div className="account-avatar"><UserRound size={28} aria-hidden="true" /></div>
     <p className="eyebrow">{isRegister ? t("MAKE YOURSELF AT HOME") : t("GOOD TO SEE YOU")}</p>
@@ -70,6 +109,11 @@ function SignInForm({ mode }: { mode: 'login' | 'register' }) {
 export function AccountPage({ mode = 'login' }: { mode?: 'login' | 'register' }) {
   const { t } = useI18n();
   const session = useSession();
+  const location = useLocation();
+  useEffect(() => {
+    const destination = mcpReturnPath(location.search);
+    if (session.data && destination) window.location.assign(destination);
+  }, [session.data, location.search]);
   return <div className="account-page">
     <section className="account-language" aria-label={t('Interface language')}><LanguageSwitcher /></section>
     {session.isPending ? <section className="account-card"><p role="status">{t("Checking your session…")}</p></section> : session.isError ? <section className="account-card"><h1>{t("Connection interrupted.")}</h1><p role="alert" className="form-error">{t("We could not check your session. Check your connection and try again.")}</p><button className="primary-button" onClick={() => void session.refetch()} disabled={session.isFetching}>{session.isFetching ? t("Checking…") : t("Try again")}</button></section> : session.data ? <Profile key={session.data.id} user={session.data} /> : <SignInForm key={mode} mode={mode} />}

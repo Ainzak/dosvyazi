@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
-import { Headphones, HeadphoneOff, Settings } from 'lucide-react';
+import { Gamepad2, Headphones, HeadphoneOff, Settings } from 'lucide-react';
 import type { UserProfile } from '../api/accounts';
 import { useVoiceClient } from '../features/voice/VoiceContext';
 import { MicrophoneButton } from '../features/voice/MicrophoneButton';
@@ -29,6 +29,7 @@ export function UserPanel({ user, audio = 'always' }: { user: UserProfile | null
       <button className={`icon-button${deafened ? ' is-muted' : ''}`} aria-label={deafenLabel} title={deafenLabel} aria-pressed={deafened}
         disabled={deafenBusy} onClick={() => void client.preferDeafen(!deafened)}>{deafened ? <HeadphoneOff size={18} aria-hidden="true" /> : <Headphones size={18} aria-hidden="true" />}</button>
     </div>}
+    {user && <Link className="icon-button user-games-button" to={`/profiles/${user.id}#profile-games`} title={t('Games')} aria-label={t('Games')}><Gamepad2 size={18} aria-hidden="true" /></Link>}
     <button className="icon-button user-settings-button" aria-label={t('User settings')} title={t('User settings')} aria-haspopup="dialog" aria-expanded={settings.section !== null} onClick={() => settings.open()}><Settings size={18} aria-hidden="true" /></button>
   </div>;
 }

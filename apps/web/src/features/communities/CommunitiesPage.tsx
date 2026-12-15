@@ -7,16 +7,13 @@ import { forumHref } from '../../api/forums';
 import { Users } from 'lucide-react';
 import type { UserProfile } from '../../api/accounts';
 import { ApiError } from '../../api/http';
-import { banMember, communityKeys, communityListKey, createCommunity, getChannel, getCommunity,
-  joinCommunity, leaveCommunity, listCommunities, listMembers, privateKeys, kickMember } from '../../api/communities';
+import { banMember, communityKeys, communityListKey, createCommunity, getAccess, getChannel, getCommunity,
+  joinCommunity, listCommunities, listMembers, privateKeys, kickMember } from '../../api/communities';
 import type { CommunityDetails } from '../../api/communities';
 import { useSession } from '../accounts/useSession';
 import { MessageTimeline } from '../messages/MessageTimeline';
-import { EmojiManager } from '../messages/Completeness';
 import { VoicePanel } from '../voice/VoicePanel';
-import { AccessPanel } from './AccessPanel';
-import { ConfigurationExport, ConfigurationImport, RightsPanel } from './AdministrationPanel';
-import { AuditPanel } from './AuditPanel';
+import { ConfigurationImport } from './AdministrationPanel';
 import { ConfirmAction } from '../../layout/ConfirmAction';
 import { useSharedRecovery, connectionFailure } from '../../layout/ConnectionRecovery';
 
@@ -27,13 +24,13 @@ function Recovery({ title = 'Connection interrupted.', error, retry }: { title?:
   return <section className="about-panel"><h1>{t(title)}</h1><p role="alert">{t(error.message)}</p><button className="secondary-button" onClick={retry}>{t("Try again")}</button></section>;
 }
 
-function AccountGate({ children }: { children: (user: UserProfile) => ReactNode }) {
+export function AccountGate({ children, returnTo }: { children: (user: UserProfile) => ReactNode; returnTo?: string }) {
   const { t } = useI18n();
   const session = useSession();
   const shared = useSharedRecovery();
   if (session.isPending) return <p role="status">{t("Checking your session…")}</p>;
   if (session.isError && !session.data) return <Recovery error={session.error} retry={() => void session.refetch()} />;
-  if (!session.data) return <section className="about-panel"><h1>{t("A place for your people.")}</h1><p>{t("Sign in to create a community or join with an invitation.")}</p><Link className="about-link" to="/login">{t("Sign in")}</Link></section>;
+  if (!session.data) return <section className="about-panel"><h1>{t("A place for your people.")}</h1><p>{t(returnTo ? "Sign in to install the bot." : "Sign in to create a community or join with an invitation.")}</p><Link className="about-link" to="/login" state={returnTo ? { returnTo } : undefined}>{t("Sign in")}</Link></section>;
   return <>{session.isError && !shared && <div className="message-error"><p role="alert">{t("Session check interrupted. ")}{t(session.error.message)}</p><button className="secondary-button" onClick={() => void session.refetch()}>{t("Retry session check")}</button></div>}{children(session.data)}</>;
 }
 
@@ -70,14 +67,17 @@ function CommunityList({ user }: { user: UserProfile }) {
       </form></section>
     </div>
     <section className="community-directory" aria-labelledby="communities-heading"><h2 id="communities-heading">{t("Your shared spaces")}</h2>
+      <Link className="about-link" to="/bot-applications">{t('Bot applications')}</Link>
       {list.isPending ? <p role="status">{t("Loading communities…")}</p> : list.isError ? <Recovery error={list.error} retry={() => void list.refetch()} /> : list.data.length === 0 ? <div className="empty-community"><Users aria-hidden="true" /><h3>{t("No communities yet.")}</h3><p>{t("Create your first community or use an invitation above.")}</p></div> : <div className="community-cards">{list.data.map(community => <Link className="community-card" key={community.id} to={`/communities/${community.id}`}><Users size={22} aria-hidden="true" /><div><h3>{community.name}</h3><span>{t(community.role)}</span></div></Link>)}</div>}
     </section>
   </div>;
 }
 
-function OwnerTools({ community, user }: { community: CommunityDetails; user: UserProfile }) {
+export function CommunityMembers({ community, user }: { community: CommunityDetails; user: UserProfile }) {
   const { t } = useI18n();
   const permissions = Number(community.permissions);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('Active');
   const canBan = (permissions & 1024) !== 0;
   const canKick = (permissions & 512) !== 0;
   const canMembers = (permissions & (64 | 512 | 1024)) !== 0;
@@ -87,10 +87,26 @@ function OwnerTools({ community, user }: { community: CommunityDetails; user: Us
   const refresh = async () => { await client.invalidateQueries({ queryKey: privateKeys(user.id) }); };
   const ban = useMutation({ mutationFn: ({ id, banned }: { id: string; banned: boolean }) => banMember(community.id, id, banned), onSuccess: refresh });
   const kick = useMutation({ mutationFn: (id: string) => kickMember(community.id, id), onSuccess: refresh });
+  const rolePolicy = useQuery({
+    queryKey: [...key, 'access'],
+    queryFn: ({ signal }) => getAccess(community.id, signal),
+    enabled: (permissions & 96) === 96,
+  });
+  const policy = (permissions & 96) === 96 && !rolePolicy.isError ? rolePolicy.data : undefined;
+  const filtered = members.data?.filter(member => member.status === status &&
+    member.displayName.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <div className="owner-tools">
-    {canMembers && <section id="community-members" className="about-panel"><h2>{t("Members")}</h2><p className="field-hint">{t("Moderate lower-ranked members. Banned members lose access. Lifting a ban requires them to join again with a usable invitation.")}</p>
+    <div className="settings-columns">
+      <input type="search" aria-label={t('Search members')} placeholder={t('Search members')} value={search} onChange={event => setSearch(event.target.value)} />
+      <select aria-label={t('Member status')} value={status} onChange={event => setStatus(event.target.value)}>
+        <option value="Active">{t('Active')}</option><option value="Banned">{t('Banned')}</option>
+      </select>
+    </div>
+    {canMembers && <section id="community-members" className="about-panel"><p className="field-hint">{t("Moderate lower-ranked members. Banned members lose access. Lifting a ban requires them to join again with a usable invitation.")}</p>
       {members.isPending ? <p role="status">{t("Loading members…")}</p> : members.isError ? <Recovery error={members.error} retry={() => void members.refetch()} />
-        : <ul className="management-list">{members.data?.map(member => <li key={member.userId}><div><Link to={`/profiles/${member.userId}`}>{member.displayName}</Link><span>{member.isOwner ? t("Owner") : t("{value1} · Rank {value2}", { value1: t(member.status), value2: member.rank })}</span></div>{!member.isOwner && member.userId !== user.id && <div className="management-member-actions">{canBan && <ConfirmAction disabled={ban.isPending || kick.isPending || Number(member.rank) >= Number(community.rank)} label={member.status === 'Banned' ? t("Lift ban for {value}", { value: member.displayName }) : t("Ban {value}", { value: member.displayName })} title={t(member.status === 'Banned' ? 'Lift the ban for {value}?' : 'Ban {value}?', { value: member.displayName })} description={t(member.status === 'Banned' ? 'They will need a usable invitation to join again.' : 'This member will lose community access, including voice. A moderator can lift the ban later.')} onConfirm={() => ban.mutate({ id: member.userId, banned: member.status !== 'Banned' })}>{t(member.status === 'Banned' ? 'Lift ban' : 'Ban')}</ConfirmAction>}{canKick && member.status === 'Active' && <ConfirmAction disabled={kick.isPending || ban.isPending || Number(member.rank) >= Number(community.rank)} label={t("Remove {value}", { value: member.displayName })} title={t('Remove {value} from the community?', { value: member.displayName })} description={t('This member will lose community access, including voice. They can join again with a usable invitation.')} onConfirm={() => kick.mutate(member.userId)}>{t('Remove')}</ConfirmAction>}</div>}</li>)}</ul>}
+        : !filtered?.length ? <p>{t('No matching members.')}</p> : <ul className="management-list">{filtered.map(member => <li key={member.userId}><div><Link to={`/profiles/${member.userId}`}>{member.displayName}</Link><span>{member.isOwner ? t("Owner") : t("{value1} · Rank {value2}", { value1: t(member.status), value2: member.rank })}</span>
+          {policy && <small>{policy.roles.filter(role => policy.members.find(entry => entry.userId === member.userId)?.roleIds.includes(role.id)).map(role => role.name).join(', ')}</small>}
+        </div>{!member.isOwner && member.userId !== user.id && <div className="management-member-actions">{canBan && <ConfirmAction disabled={ban.isPending || kick.isPending || Number(member.rank) >= Number(community.rank)} label={member.status === 'Banned' ? t("Lift ban for {value}", { value: member.displayName }) : t("Ban {value}", { value: member.displayName })} title={t(member.status === 'Banned' ? 'Lift the ban for {value}?' : 'Ban {value}?', { value: member.displayName })} description={t(member.status === 'Banned' ? 'They will need a usable invitation to join again.' : 'This member will lose community access, including voice. A moderator can lift the ban later.')} onConfirm={() => ban.mutate({ id: member.userId, banned: member.status !== 'Banned' })}>{t(member.status === 'Banned' ? 'Lift ban' : 'Ban')}</ConfirmAction>}{canKick && member.status === 'Active' && <ConfirmAction disabled={kick.isPending || ban.isPending || Number(member.rank) >= Number(community.rank)} label={t("Remove {value}", { value: member.displayName })} title={t('Remove {value} from the community?', { value: member.displayName })} description={t('This member will lose community access, including voice. They can join again with a usable invitation.')} onConfirm={() => kick.mutate(member.userId)}>{t('Remove')}</ConfirmAction>}</div>}</li>)}</ul>}
       {ban.isError && <p role="alert" className="form-error">{t(ban.error.message)}</p>}
       {kick.isError && <p role="alert">{t(kick.error.message)}</p>}
     </section>}
@@ -110,7 +126,6 @@ function Channel({ community, channelId, user }: { community: CommunityDetails; 
 function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId }: { id: string; channelId: string | undefined; user: UserProfile; voiceOnly?: boolean; voiceChannelId?: string | undefined }) {
   const { t } = useI18n();
   const client = useQueryClient();
-  const navigate = useNavigate();
   const [denied, setDenied] = useState(false);
   const key = communityKeys(user.id, id);
   const community = useQuery({ queryKey: [...key, 'details'], queryFn: ({ signal }) => getCommunity(id, signal), enabled: !denied, refetchInterval: 3000 });
@@ -142,10 +157,6 @@ function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId 
       void client.invalidateQueries({ queryKey: communityListKey(user.id) });
     }
   }, [client, denied, id, user.id]);
-  const leave = useMutation({ mutationFn: () => leaveCommunity(id), onSuccess: async () => {
-    await client.cancelQueries({ queryKey: key }); client.removeQueries({ queryKey: key });
-    await client.invalidateQueries({ queryKey: communityListKey(user.id) }); navigate('/communities');
-  } });
   if (denied || (community.error instanceof ApiError && [401, 403, 404].includes(community.error.status))) return <section className="about-panel"><h1>{t("Community unavailable.")}</h1><p>{t("You may no longer have access, or this community or channel does not exist.")}</p><Link className="about-link" to="/communities">{t("Back to communities")}</Link></section>;
   if (community.isPending) return <p role="status">{t("Loading community…")}</p>;
   if (!community.data) return <Recovery error={community.error ?? new Error('Community unavailable.')} retry={() => void community.refetch()} />;
@@ -154,37 +165,19 @@ function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId 
   if (voiceOnly) return <div className="voice-room-page">
     {community.isError && <p role="alert">{t('Community check interrupted. ')}{t(community.error.message)}</p>}
     <VoicePanel community={id} name={data.name} user={user.id} canView={!!selectedVoice} channel={voiceChannelId ?? id} channelName={selectedVoice?.name ?? 'Voice room'} focused />
-    <Link className="about-link" to={`/communities/${id}`}>{t('Community settings')}</Link>
+    <Link className="about-link" to="#community-settings" state={{ communityOverlay: true }}>{t('Community settings')}</Link>
   </div>;
-  const permissions = Number(data.permissions);
-  const managementLinks = <>
-    {(permissions & (64 | 512 | 1024)) !== 0 && <a href="#community-members">{t('Members')}</a>}
-    {(permissions & 64) !== 0 && <a href="#community-audit">{t('Moderation audit')}</a>}
-  </>;
   return <>
     {community.isError && <div className="message-error"><p role="alert">{t("Community check interrupted. ")}{t(community.error.message)}</p><button className="secondary-button" onClick={() => void community.refetch()}>{t("Retry community check")}</button></div>}
     {!channelId && <>
     <Link className="about-link" to="/communities">{t("← Your communities")}</Link>
     <div className="page-heading"><div><p className="eyebrow">{data.role === 'Owner' ? t("YOUR COMMUNITY") : t("COMMUNITY")}</p><h1>{data.name}</h1><p className="page-description">{data.memberCount} {data.memberCount === 1 ? t("member") : t("members")} · {t(data.role)}</p></div>
-      {data.role !== 'Owner' && <button className="secondary-button" onClick={() => leave.mutate()} disabled={leave.isPending}>{t("Leave community")}</button>}</div>
-    {leave.isError && <p role="alert" className="form-error">{t(leave.error.message)}</p>}
-    {(permissions & (64 | 512 | 1024)) !== 0 && <section className="management-overview">
-      <h2>{t('Manage community')}</h2>
-      {(permissions & 96) === 96
-        ? <AccessPanel community={id} user={user.id} links={managementLinks} />
-        : <nav className="management-jumps" aria-label={t('Community management sections')}>{managementLinks}</nav>}
-    </section>}
-    <div className="community-overview-features"><VoicePanel community={id} name={data.name} user={user.id} canView={data.canViewVoice} />
-    <EmojiManager community={id} user={user.id} canManage={(Number(data.permissions) & 64) !== 0} /></div></>}<div className="community-workspace">
+      <Link className="secondary-button" to="#community-settings" state={{ communityOverlay: true }}>{t('Community settings')}</Link></div>
+    <VoicePanel community={id} name={data.name} user={user.id} canView={data.canViewVoice} />
+    </>}<div className="community-workspace">
       {channelId ? data.channels.some(c => c.id === channelId) ? <Channel key={channelId} community={data} channelId={channelId} user={user} /> : <section className="channel-workspace"><h2>{t("Channel unavailable.")}</h2><p>{t("Choose another accessible channel.")}</p></section> : <section className="channel-workspace"><Users size={40} aria-hidden="true" /><h2>{t("Welcome to your community.")}</h2><p>{t("Choose a text channel to see your shared space.")}</p></section>}
     </div>
-    {!channelId && <>
 
-    {(Number(data.permissions) & (64 | 128 | 512 | 1024)) !== 0 && <OwnerTools community={data} user={user} />}
-    <RightsPanel community={data} user={user.id} />
-    {data.role === 'Owner' && <ConfigurationExport community={id} />}
-    {(Number(data.permissions) & 64) !== 0 && <AuditPanel community={id} user={user.id} />}
-    </>}
   </>;
 }
 

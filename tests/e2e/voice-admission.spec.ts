@@ -1,3 +1,4 @@
+import { communitySection, closeCommunitySettings } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { SignalResponse } from '@livekit/protocol';
@@ -97,11 +98,11 @@ test('protected moderator disconnect rejects original and SFU-refreshed tokens w
 test('create a named voice channel, edit its rules, move explicitly and retain Russian mobile navigation', async ({ page, context, browser }, info) => {
   await context.grantPermissions(['microphone', 'camera']); await fixture(page); await register(page, 'Channels owner');
   const created = await command(page, '/api/v1/communities', { clientRequestId: crypto.randomUUID(), name: 'Named voice crew' }); const community = await created.json() as Details;
-  await page.goto(`/communities/${community.id}`); await page.getByRole('button', { name: 'Manage roles and access', exact: true }).click();
+  await page.goto(`/communities/${community.id}`); await communitySection(page, 'Channels and categories'); await page.getByText('Create channel or category').click();
   await page.getByLabel('New voice channel', { exact: true }).fill('Games'); await page.getByRole('button', { name: 'Add voice channel', exact: true }).click();
   await page.getByLabel('Resource type', { exact: true }).selectOption('voiceRules'); await page.getByLabel('Resource', { exact: true }).selectOption({ label: 'Games' });
   await page.getByLabel('UseCamera rule', { exact: true }).selectOption('Deny'); await page.getByRole('button', { name: 'Save access', exact: true }).click();
-  await expect(page.getByText('Access settings loaded', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm action' }).click(); await expect(page.locator('.access-actions')).toHaveCount(0); await closeCommunitySettings(page);
   const details = await (await page.request.get(`/api/v1/communities/${community.id}`)).json() as Details; const games = details.voiceChannels!.find(c => c.name === 'Games')!;
   const root = `/api/v1/communities/${community.id}`;
   const saved = await (await page.request.get(root + '/access')).json() as components['schemas']['AccessPolicy'];

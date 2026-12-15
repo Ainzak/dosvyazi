@@ -1,4 +1,4 @@
-import { createInvitation, communityOverview, messageAction, workspaceLink } from './workspace-navigation';
+import { communitySection, createInvitation, communityOverview, messageAction, workspaceLink } from './workspace-navigation';
 import { test, expect } from '@playwright/test';
 import type { Page, Browser } from '@playwright/test';
 import type { components } from '../../apps/web/src/api/schema';
@@ -43,7 +43,7 @@ test('edit conflicts retain drafts; deletion catches up after reconnect and appe
     await expect(page.getByText('Concurrent current message', { exact: true })).toHaveCount(0);
     await peer.context.setOffline(false); await expect(peer.page.getByText('Concurrent current message', { exact: true })).toHaveCount(0);
     await expect(peer.page.getByRole('heading', { name: 'Start the conversation.' })).toBeVisible();
-    await communityOverview(page); await page.getByRole('button', { name: 'View audit', exact: true }).click(); await expect(page.getByRole('list', { name: 'Moderation actions' })).toContainText('message.deleted');
+    await communitySection(page, 'Moderation audit'); await expect(page.getByRole('list', { name: 'Moderation actions' })).toContainText('message.deleted');
     await expect(page.getByRole('list', { name: 'Moderation actions' })).not.toContainText('Concurrent current message'); await page.screenshot({ path: info.outputPath('moderation-audit.png'), fullPage: true });
   } finally { await peer.context.close(); }
 });
@@ -109,17 +109,19 @@ test('delegated access management preserves stale drafts and rejects changing it
     const member = await (await peer.page.request.get('/api/v1/account/me')).json() as { id: string }; const role = crypto.randomUUID();
     policy.roles.push({ id: role, name: 'Manager', grants: 6147 | 32 | 64 | 128, rank: 50 }); policy.members.push({ userId: member.id, roleIds: [role] });
     expect((await page.request.put(root + '/access', { headers: await headers(page), data: { clientRequestId: crypto.randomUUID(), policy } })).status()).toBe(200);
-    await communityOverview(peer.page); await expect(peer.page.getByRole('button', { name: 'Manage roles and access', exact: true })).toBeVisible({ timeout: 12000 }); await communityOverview(peer.page); await peer.page.getByRole('button', { name: 'Manage roles and access', exact: true }).click();
-    await peer.page.getByLabel('Selected role', { exact: true }).selectOption({ label: 'Manager' }); await peer.page.getByLabel('Role rank', { exact: true }).fill('49'); await peer.page.getByRole('button', { name: 'Save access', exact: true }).click();
+    await communitySection(peer.page, 'Roles');
+    await peer.page.locator('.role-list').getByText('Manager', { exact: true }).click(); await peer.page.getByLabel('Role rank', { exact: true }).fill('49'); await peer.page.getByRole('button', { name: 'Save access', exact: true }).click();
     await expect(peer.page.getByRole('alert')).toContainText('equal/higher-ranked'); await expect(peer.page.getByLabel('Role rank', { exact: true })).toHaveValue('49');
     await peer.page.getByRole('button', { name: 'Reload access', exact: true }).click();
     await peer.page.getByRole('dialog').getByRole('button', { name: 'Discard and reload', exact: true }).click();
-    await expect(peer.page.getByLabel('Selected role', { exact: true })).toHaveValue(root.split('/').at(-1)!);
+    await expect(peer.page.locator('.role-list')).toBeVisible();
+    await communitySection(peer.page, 'Channels and categories');
+    await peer.page.getByText('Create channel or category').click();
     await peer.page.getByLabel('New category', { exact: true }).fill('Retained category draft'); await peer.page.getByRole('button', { name: 'Add category', exact: true }).click();
     const updated = await (await page.request.get(root + '/access')).json() as components['schemas']['AccessPolicy']; updated.categories.push({ id: crypto.randomUUID(), name: 'Concurrent category' });
     expect((await page.request.put(root + '/access', { headers: await headers(page), data: { clientRequestId: crypto.randomUUID(), policy: updated } })).status()).toBe(200);
     await peer.page.getByRole('button', { name: 'Save access', exact: true }).click(); await expect(peer.page.getByRole('alert')).toContainText('Access changed');
-    await expect(peer.page.getByLabel('Category for general').locator('option').filter({ hasText: 'Retained category draft' })).toHaveCount(1);
+    await expect(peer.page.getByLabel('Category', { exact: true }).locator('option').filter({ hasText: 'Retained category draft' })).toHaveCount(1);
     await peer.page.screenshot({ path: info.outputPath('access-stale-draft.png'), fullPage: true });
   } finally { await peer.context.close(); }
 });

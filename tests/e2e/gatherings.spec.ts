@@ -1,4 +1,4 @@
-import { createInvitation, changeLanguage, communityOverview, workspaceLink } from './workspace-navigation';
+import { communitySection, createInvitation, changeLanguage, communityOverview, workspaceLink } from './workspace-navigation';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectReadableText } from './readability';
@@ -55,6 +55,11 @@ test('Gatherings list and detail separate tasks, retain keyboard focus, explain 
     await guest.getByRole('button', { name: 'Accept gathering', exact: true }).click();
     await expect(guest.getByRole('button', { name: 'Accept gathering', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(detail.locator('.gathering-counts')).toContainText('Accepted: 1');
+    await detail.getByRole('button', { name: 'Start ready check' }).click();
+    await guest.getByRole('button', { name: 'I am ready' }).click();
+    await expect(detail.getByText('Ready participants · 1/1')).toBeVisible();
+    await detail.getByRole('button', { name: 'Enable gathering voice room' }).click();
+    await expect(guest.getByText('Voice room scheduled', { exact: true })).toBeVisible();
     await guest.getByRole('button', { name: 'Ask for clarification', exact: true }).click();
     const clarification = guest.getByLabel('Clarification request', { exact: true }); await expect(clarification).toBeFocused();
     await clarification.fill('A retained question');
@@ -218,7 +223,7 @@ test('M6 lost creation acknowledgement, stale editor, offline recovery and ban c
     await context.setOffline(false); await expect(guest.getByText('Game: New offline game', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(guest.locator('.gathering-counts')).toContainText('Pending: 1');
     await member.screenshot({ path: info.outputPath('m6-recovery.png'), fullPage: true });
-    await page.goto(c.url); await communityOverview(page); await page.getByRole('button', { name: 'Ban Retry guest', exact: true }).click();
+    await page.goto(c.url); await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Ban Retry guest', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect(member.getByRole('heading', { name: 'Community unavailable.', exact: true })).toBeVisible({ timeout: 20_000 }); await expect(guest).toHaveCount(0);
   } finally { await context.close(); }

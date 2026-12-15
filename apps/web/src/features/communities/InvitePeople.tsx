@@ -7,11 +7,11 @@ import { useSession } from '../accounts/useSession';
 import { X } from 'lucide-react';
 
 /** Without `open`, renders its own button; with `open`, a menu controls the dialog. */
-export function InvitePeople({ community, user, open: requested, onClose }: { community: string; user: string; open?: boolean; onClose?: () => void }) {
+export function InvitePeople({ community, user, open: requested, onClose, inline = false }: { inline?: boolean; community: string; user: string; open?: boolean; onClose?: () => void }) {
   const { t, locale } = useI18n(); const cache = useQueryClient(); const id = useId();
   const dialog = useRef<HTMLDialogElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const request = useRef({ hours: 0, id: crypto.randomUUID() });
-  const [open, setOpen] = useState(false), [copy, setCopy] = useState('');
+  const [open, setOpen] = useState(inline), [copy, setCopy] = useState('');
   const [now, setNow] = useState(Date.now);
   useEffect(() => { if (!open) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [open]);
   const key = [...communityKeys(user, community), 'invites'];
@@ -27,11 +27,7 @@ export function InvitePeople({ community, user, open: requested, onClose }: { co
   const available = !known || (!known.revoked && (known.maxUses == null || Number(known.uses) < Number(known.maxUses)));
   const url = create.data && available && !create.data.invite.revoked && Date.parse(create.data.invite.expiresAt) > now ? `${location.origin}/invite/${create.data.code}` : '';
   useEffect(() => { if (requested && !dialog.current?.open) { setOpen(true); setNow(Date.now()); dialog.current?.showModal(); } }, [requested]);
-  return <>{requested === undefined && <button ref={trigger} type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => { setOpen(true); setNow(Date.now()); dialog.current?.showModal(); }}>{t('Invite people')}</button>}
-    <dialog ref={dialog} className="management-dialog invite-dialog" aria-labelledby={`${id}-title`} onClose={() => { setOpen(false); trigger.current?.focus(); onClose?.(); }} onClick={event => {
-      if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.currentTarget.close();
-    }}><div className="invite-dialog-heading"><h2 id={`${id}-title`}>{t('Invite people')}</h2><button type="button" className="icon-button" aria-label={t('Close invitation dialog')} title={t('Close invitation dialog')} onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></div><p>{t('Create a link with an expiry time. There is no participant limit.')}</p>
+  const content = <><p>{t('Create a link with an expiry time. There is no participant limit.')}</p>
       <form onSubmit={event => { event.preventDefault(); if (!create.isPending) create.mutate(Number(new FormData(event.currentTarget).get('hours'))); }}>
         <label htmlFor={`${id}-hours`}>{t('Expires in (hours)')}</label><input id={`${id}-hours`} name="hours" type="number" min={1} max={168} defaultValue={24} required />
         <button className="primary-button" disabled={create.isPending}>{t(create.isPending ? 'Creating…' : 'Create invitation')}</button>
@@ -45,6 +41,13 @@ export function InvitePeople({ community, user, open: requested, onClose }: { co
       {!invites.isError && active?.length === 0 && <p>{t('No active invitations.')}</p>}
       <ul className="management-list">{active?.map(invite => <li key={invite.id}><span>{t('Expires {value}', { value: new Date(invite.expiresAt).toLocaleString(locale) })}</span><button type="button" className="secondary-button" disabled={revoke.isPending} aria-label={t('Revoke invitation {value}', { value: invite.id.slice(0, 8) })} onClick={() => revoke.mutate(invite.id)}>{t('Revoke')}</button></li>)}</ul>
       {revoke.error && <p role="alert">{t(revoke.error.message)}</p>}
+  </>;
+  if (inline) return <div className="invite-dialog">{content}</div>;
+  return <>{requested === undefined && <button ref={trigger} type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => { setOpen(true); setNow(Date.now()); dialog.current?.showModal(); }}>{t('Invite people')}</button>}
+    <dialog ref={dialog} className="management-dialog invite-dialog" aria-labelledby={`${id}-title`} onClose={() => { setOpen(false); trigger.current?.focus(); onClose?.(); }} onClick={event => {
+      if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.currentTarget.close();
+    }}><div className="invite-dialog-heading"><h2 id={`${id}-title`}>{t('Invite people')}</h2><button type="button" className="icon-button" aria-label={t('Close invitation dialog')} title={t('Close invitation dialog')} onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></div>{content}
       <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>{t('Close')}</button>
     </dialog></>;
 }

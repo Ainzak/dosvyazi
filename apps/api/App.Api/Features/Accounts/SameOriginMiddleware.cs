@@ -14,7 +14,7 @@ public sealed class SameOriginMiddleware(RequestDelegate next)
             await Results.Problem(statusCode: 403, title: "An explicit same-origin connection is required.").ExecuteAsync(context);
             return;
         }
-        if ((unsafeMethod || realtime) && context.Request.Headers.TryGetValue("Origin", out var origin))
+        if ((unsafeMethod || realtime || context.Request.Path.StartsWithSegments("/mcp")) && context.Request.Headers.TryGetValue("Origin", out var origin))
         {
             var expected = $"{context.Request.Scheme}://{context.Request.Host}";
             if (origin.Count != 1 || !string.Equals(origin[0], expected, StringComparison.OrdinalIgnoreCase))

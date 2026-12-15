@@ -50,6 +50,17 @@ public static class ChannelAccess
     {
         var room = await db.VoiceRooms.AsNoTracking().SingleOrDefaultAsync(c => c.CommunityId == community && c.ChannelId == channel, ct);
         if (room is null) return new(0, null, null);
+        if (room.GatheringId is Guid gathering)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (room.TemporaryStartsAt > now || room.TemporaryEndsAt <= now ||
+                !await db.Gatherings.AnyAsync(g => g.Id == gathering && g.CommunityId == community && g.VoiceEnabled &&
+                    (g.OrganizerId == user || g.Invites.Any(i => i.UserId == user && i.Active && i.State == "Accepted" && i.HasSeat)), ct))
+                return new(0, null, null);
+            if (room.TemporaryEndsAt < DateTimeOffset.MaxValue && !await db.VoiceLeases.AnyAsync(l =>
+                l.CommunityId == community && l.ChannelId == channel && l.Active && l.UserId == user && l.ExpiresAt > now, ct))
+                return new(0, null, null);
+        }
         return await ResolveCoreAsync(db, community, channel, room.CategoryId, user, true, ct);
     }
 
@@ -60,6 +71,11 @@ public static class ChannelAccess
         if (baseline.Rank == int.MaxValue) return new(Supported, null, null);
         if (!await db.Memberships.AsNoTracking().AnyAsync(m => m.CommunityId == community && m.UserId == user && m.Status == "Active", ct)) return new(0, null, null);
         var assigned = await db.MemberRoles.AsNoTracking().Where(m => m.CommunityId == community && m.UserId == user).Select(m => m.RoleId).ToArrayAsync(ct);
+        return await ResolveRolesAsync(db, community, resource, categoryId, voice, assigned, ct);
+    }
+
+    internal static async Task<EffectiveChannelAccess> ResolveRolesAsync(AppDbContext db, Guid community, Guid resource, Guid? categoryId, bool voice, Guid[] assigned, CancellationToken ct)
+    {
         var roles = await db.CommunityRoles.AsNoTracking().Where(r => r.CommunityId == community && (r.Id == community || assigned.Contains(r.Id))).ToArrayAsync(ct);
         var category = await db.CategoryRoleRules.AsNoTracking().Where(r => r.CommunityId == community && r.CategoryId == categoryId && (r.RoleId == community || assigned.Contains(r.RoleId)))
             .Select(r => new ResourceRule(r.CategoryId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct);
@@ -67,7 +83,7 @@ public static class ChannelAccess
             .Select(r => new ResourceRule(community, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct)
             : await db.ChannelRoleRules.AsNoTracking().Where(r => r.CommunityId == community && r.ChannelId == resource && (r.RoleId == community || assigned.Contains(r.RoleId)))
                 .Select(r => new ResourceRule(r.ChannelId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct);
-        var allow = category.Concat(rules).Aggregate(baseline.Permissions, (value, r) => value | r.Allow);
+        var allow = category.Concat(rules).Aggregate(roles.Aggregate(0, (value, role) => value | role.Grants), (value, r) => value | r.Allow);
         var deny = category.Concat(rules).Aggregate(0, (value, r) => value | r.Deny);
         string? Reason(int bits, string name)
         {

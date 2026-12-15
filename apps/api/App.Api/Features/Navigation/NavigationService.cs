@@ -45,7 +45,7 @@ public sealed class NavigationService(AppDbContext db, MessageService messages, 
             var channel = await db.TextChannels.AsNoTracking().SingleAsync(c => c.Id == container, ct);
             var href = channel.Kind == "ForumTopic" ? $"/communities/{community}/forums/{channel.ParentChannelId}/topics/{container}?message={message}"
                 : channel.ParentChannelId is Guid parentId ? $"/communities/{community}/channels/{parentId}/threads/{container}?message={message}" : $"/communities/{community}/channels/{container}?message={message}";
-            result = new(kind, container.ToString(), message.ToString(), row.AuthorId.ToString(), row.Author.DisplayName, row.Content,
+            result = new(kind, container.ToString(), message.ToString(), row.PublicAuthorId, row.AuthorName, row.Content,
                 href, row.ReplyToId?.ToString(), row.MentionUserIds.Select(x => x.ToString()).ToArray(), MessageService.Dto(row).Attachment);
         }
         else

@@ -1,0 +1,547 @@
+import { communitySection } from './workspace-navigation';
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { createInvitation } from './workspace-navigation';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { components } from '../../apps/web/src/api/schema';
+
+const oauthTest = test.extend<{ oauthCallback: string }>({
+  oauthCallback: async ({ baseURL }, use) => {
+    const app = new URL(baseURL!);
+    const redirect = process.env.Mcp__Clients__0__RedirectUri ?? new URL('/mcp-test-callback', app).href;
+    const callback = new URL(redirect);
+    if (callback.origin === app.origin) {
+      await use(redirect);
+      return;
+    }
+    if (callback.protocol !== 'http:' || callback.hostname !== '127.0.0.1') throw new Error('Use an isolated loopback callback for this test.');
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      response.end('OAuth callback received.');
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(Number(callback.port), callback.hostname, resolve);
+    });
+    try { await use(redirect); }
+    finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+  },
+});
+
+async function register(page: Page, name: string) {
+  await page.goto('/register');
+  await page.getByLabel('Display name', { exact: true }).fill(name);
+  await page.getByLabel('Email address', { exact: true }).fill(`bot-${crypto.randomUUID()}@example.test`);
+  await page.getByLabel('Password', { exact: true }).fill('Synthetic integration passphrase 42');
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `Welcome, ${name}.` })).toBeVisible();
+}
+
+async function createCommunity(page: Page, name: string) {
+  await page.goto('/communities');
+  await page.getByLabel('Community name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create community', exact: true }).click();
+  await expect(page).toHaveURL(/\/communities\/[a-f0-9-]+$/);
+  const id = new URL(page.url()).pathname.split('/').at(-1)!;
+  const detail = await page.request.get(`/api/v1/communities/${id}`);
+  expect(detail.ok()).toBeTruthy();
+  const data = await detail.json() as { channels: { id: string; name: string }[] };
+  return { id, general: data.channels.find(channel => channel.name === 'general')!.id };
+}
+
+test('private bot posts once, is visible to another member and loses access when revoked', async ({ page, browser }) => {
+  test.setTimeout(75_000);
+  await register(page, 'Bot owner');
+  const other = await createCommunity(page, 'Other bot community');
+  const { id, general } = await createCommunity(page, 'Bot community');
+  const invitation = await createInvitation(page);
+  const peer = await browser.newContext({ baseURL: 'http://127.0.0.1:5174' });
+  try {
+    const member = await peer.newPage();
+    await register(member, 'Bot observer');
+    await member.goto('/communities');
+    await member.getByLabel('Invitation code', { exact: true }).fill(invitation);
+    await member.getByRole('button', { name: 'Join community', exact: true }).click();
+    const management = `/api/v1/communities/${id}/integrations`;
+    await expect.poll(async () => (await member.request.get(`/api/v1/communities/${id}`)).status()).toBe(200);
+    expect((await member.request.get(management)).status()).toBe(404);
+    const channelUrl = `/communities/${id}/channels/${general}`;
+    await member.goto(channelUrl);
+    await expect(member.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
+
+    await communitySection(page, 'Integrations');
+    const botName = page.getByLabel('Bot name', { exact: true });
+    await expect(botName).toBeHidden();
+    await page.getByText('Create a private bot', { exact: true }).click();
+    await botName.fill('Schedule bot');
+    expect(await botName.evaluate(input => {
+      const label = input.closest('label');
+      return !!label && getComputedStyle(input).outlineOffset === '-2px' &&
+        input.getBoundingClientRect().top > label.getBoundingClientRect().top;
+    })).toBe(true);
+    await page.getByRole('checkbox', { name: 'general', exact: true }).check();
+    await page.getByRole('button', { name: 'Create bot', exact: true }).click();
+    const tokenInput = page.getByLabel('Copy this key now. It is shown once.');
+    await expect(tokenInput).toBeVisible();
+    const credential = await tokenInput.inputValue();
+    const headers = { Authorization: `Bearer ${credential}`, 'Idempotency-Key': crypto.randomUUID() };
+    const origin = '/api/integrations/v1';
+    const send = (channel: string, content: string) =>
+      page.request.post(`${origin}/channels/${channel}/messages`, { headers, data: { content } });
+    const structure = await page.request.get(`${origin}/community/structure`, { headers });
+    expect(structure.status()).toBe(200);
+    expect((await structure.json() as { channels: { id: string }[] }).channels.some(channel => channel.id === other.general)).toBe(false);
+    expect((await send(other.general, 'Cross-community message')).status()).toBe(404);
+    const first = await send(general, 'Game night starts at seven.');
+    expect(first.status()).toBe(201);
+    const message = await first.json() as { id: string; authorKind: string };
+    expect(message.authorKind).toBe('bot');
+    const retry = await send(general, 'Game night starts at seven.');
+    expect(retry.status()).toBe(201);
+    expect((await retry.json() as { id: string }).id).toBe(message.id);
+    expect((await send(general, 'Different text')).status()).toBe(409);
+    await expect(member.getByText('Game night starts at seven.', { exact: true })).toHaveCount(1);
+    await expect(member.getByText('Schedule bot', { exact: true })).toBeVisible();
+    await expect(member.getByText('Bot', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Replace bot key' }).click();
+    await expect(tokenInput).toBeVisible();
+    const replacement = await tokenInput.inputValue();
+    expect(replacement !== credential).toBe(true);
+    expect((await send(general, 'Revoked key')).status()).toBe(401);
+    await page.getByRole('button', { name: 'Disable bot', exact: true }).click();
+    await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
+    expect((await page.request.get(`${origin}/community/structure`, { headers: { Authorization: `Bearer ${replacement}` } })).status()).toBe(401);
+    await member.reload();
+    await expect(member.getByText('Game night starts at seven.', { exact: true })).toBeVisible();
+    await expect(member.getByText('Schedule bot', { exact: true })).toBeVisible();
+  } finally {
+    await peer.close();
+  }
+});
+
+test('local MCP previews a channel batch and applies it only after owner review', async ({ page }) => {
+  test.setTimeout(75_000);
+  await register(page, 'Plan owner');
+  const { id, general } = await createCommunity(page, 'Plan community');
+  const root = `/api/v1/communities/${id}`;
+  const csrf = (await (await page.request.get('/api/v1/account/csrf')).json() as { requestToken: string }).requestToken;
+  const access = await page.request.get(`${root}/access`);
+  const policy = await access.json() as components['schemas']['AccessPolicy'];
+  const role = { id: crypto.randomUUID(), name: 'Channel manager bot', rank: 3, grants: 97 };
+  policy.roles.push(role);
+  expect((await page.request.put(`${root}/access`, {
+    headers: { 'X-CSRF-TOKEN': csrf }, data: { clientRequestId: crypto.randomUUID(), policy },
+  })).status()).toBe(200);
+  const setup = await page.request.post(`${root}/integrations`, {
+    headers: { 'X-CSRF-TOKEN': csrf }, data: { requestId: crypto.randomUUID(), name: 'Planner', settings: {
+      roleId: role.id, channelIds: [general], readStructure: true, sendMessages: false, planChanges: true, applyChanges: true,
+    } },
+  });
+  expect(setup.status()).toBe(201);
+  const token = (await setup.json() as { token: string }).token;
+  const mcp = new Client({ name: 'dosvyazi-integration-test', version: '1.0.0' });
+  await mcp.connect(new StdioClientTransport({
+    command: process.execPath, args: ['scripts/bot-mcp.mjs'],
+    env: { DOSVYAZI_URL: 'http://127.0.0.1:5174', DOSVYAZI_BOT_TOKEN: token },
+  }));
+  try {
+    expect((await mcp.listTools()).tools).toHaveLength(5);
+    expect((await mcp.callTool({ name: 'community_list_roles' })).isError).not.toBe(true);
+    const structure = await mcp.callTool({ name: 'community_get_structure' });
+    expect(structure.isError).not.toBe(true);
+    const baseRevision = (structure.structuredContent as components['schemas']['BotStructure']).revision;
+    const selfGrant = await mcp.callTool({ name: 'community_preview_changes', arguments: { baseRevision, operations: [
+      { op: 'setRule', resourceId: general, roleId: role.id, permission: 'send', decision: 'allow' },
+    ] } });
+    expect(selfGrant.isError).toBe(true);
+    const invalid = await mcp.callTool({ name: 'community_preview_changes', arguments: { baseRevision, operations: [
+      { op: 'createCategory', ref: 'tournament', name: 'Discarded category' },
+      { op: 'createChannel', kind: 'Voice', name: 'Side room', parentRef: 'unknown' },
+    ] } });
+    expect(invalid.isError).toBe(true);
+    const preview = await mcp.callTool({ name: 'community_preview_changes', arguments: { baseRevision, operations: [
+      { op: 'createCategory', ref: 'tournament', name: 'Tournament' },
+      { op: 'createChannel', kind: 'Text', name: 'rules', parentRef: 'tournament' },
+      { op: 'createChannel', kind: 'Voice', name: 'Team Alpha', parentRef: 'tournament' },
+      { op: 'createChannel', kind: 'Voice', name: 'Team Beta', parentRef: 'tournament', ref: 'beta' },
+      { op: 'createRole', name: 'Spectators', ref: 'spectators' },
+      { op: 'setRule', targetRef: 'beta', roleRef: 'spectators', permission: 'speak', decision: 'deny' },
+    ] } });
+    expect(preview.isError).not.toBe(true);
+    const proposed = preview.structuredContent as components['schemas']['StructurePlanDto'] & { reviewUrl: string };
+    const planId = proposed.id;
+    const apply = () => mcp.callTool({ name: 'community_apply_changes', arguments: { planId } });
+    expect((await apply()).isError).toBe(true);
+    await page.goto(proposed.reviewUrl);
+    await expect(page.getByRole('region', { name: 'Bot change plans' }).getByText('Team Alpha', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Approve plan', exact: true }).click();
+    await expect(page.getByText('approved · Tournament · 6')).toBeVisible();
+    const result = await apply();
+    expect(result.isError).not.toBe(true);
+    const applied = result.structuredContent as components['schemas']['StructurePlanDto'];
+    expect(applied.status).toBe('applied');
+    expect(((await apply()).structuredContent as components['schemas']['StructurePlanDto']).appliedRevision).toBe(applied.appliedRevision);
+    const current = await mcp.callTool({ name: 'community_get_structure' });
+    const changed = current.structuredContent as components['schemas']['BotStructure'];
+    expect(changed.categories).toEqual([expect.objectContaining({ name: 'Tournament' })]);
+    expect(changed.channels).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'rules', kind: 'Text' }),
+      expect.objectContaining({ name: 'Team Alpha', kind: 'Voice' }),
+      expect.objectContaining({ name: 'Team Beta', kind: 'Voice' }),
+    ]));
+    const explained = await mcp.callTool({ name: 'community_explain_access', arguments: {
+      roleId: applied.changes[4]!.resourceId, channelId: applied.changes[3]!.resourceId,
+    } });
+    expect(explained.structuredContent).toMatchObject({ effective: { speak: false, connect: true } });
+    const stale = await mcp.callTool({ name: 'community_preview_changes', arguments: { baseRevision: changed.revision, operations: [
+      { op: 'createChannel', kind: 'Text', name: 'Stale channel' },
+    ] } });
+    expect(stale.isError).not.toBe(true);
+    const revisedPolicy = await (await page.request.get(`${root}/access`)).json() as components['schemas']['AccessPolicy'];
+    expect((await page.request.put(`${root}/access`, {
+      headers: { 'X-CSRF-TOKEN': csrf }, data: { clientRequestId: crypto.randomUUID(), policy: revisedPolicy },
+    })).status()).toBe(200);
+    const staleId = (stale.structuredContent as components['schemas']['StructurePlanDto']).id;
+    expect((await page.request.put(`${root}/integrations/change-plans/${staleId}/review`, {
+      headers: { 'X-CSRF-TOKEN': csrf }, data: { approve: true },
+    })).status()).toBe(409);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('slash commands return a private reply and lose delivery after channel access is removed', async ({ page }) => {
+  await register(page, 'Commands owner');
+  const { id, general } = await createCommunity(page, 'Commands community');
+  const root = `/api/v1/communities/${id}`;
+  const csrf = (await (await page.request.get('/api/v1/account/csrf')).json() as { requestToken: string }).requestToken;
+  const settings = { roleId: id, channelIds: [general], readStructure: false, sendMessages: true, commandsEnabled: true };
+  const setup = await page.request.post(`${root}/integrations`, {
+    headers: { 'X-CSRF-TOKEN': csrf }, data: { requestId: crypto.randomUUID(), name: 'Schedule bot', settings },
+  });
+  expect(setup.status()).toBe(201);
+  const installed = await setup.json() as { token: string; bot: { id: string } };
+  const headers = { Authorization: `Bearer ${installed.token}` };
+  const api = '/api/integrations/v1';
+  expect((await page.request.put(`${api}/commands`, { headers, data: { commands: [{
+    name: 'расписание', description: 'Show game night plans', arguments: [
+      { name: 'day', type: 'string', required: true },
+      { name: 'starts_at', type: 'string', required: true },
+      { name: 'title', type: 'string', required: false },
+    ], publicResponse: false,
+  }] } })).status()).toBe(200);
+  await page.goto(`/communities/${id}/channels/${general}`);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('/');
+  await page.getByRole('button', { name: '/расписание · Schedule bot' }).click();
+  const form = page.getByRole('form', { name: '/расписание · Schedule bot' });
+  await expect(form.getByLabel('day')).toBeFocused();
+  expect(await form.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await form.getByLabel('day').press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: '/расписание · Schedule bot' }).click();
+  await page.getByLabel('day', { exact: true }).fill('Friday');
+  await page.getByLabel('starts_at', { exact: true }).fill('19:00');
+  await page.getByRole('button', { name: 'Run bot command' }).click();
+  await expect(page.getByText(/Waiting for the bot/)).toBeVisible();
+  const eventsResponse = await page.request.get(`${api}/events`, { headers });
+  expect(eventsResponse.ok()).toBeTruthy();
+  const events = await eventsResponse.json() as { items: { id: string; arguments: { day: string } }[]; nextCursor: string };
+  expect(events.items).toHaveLength(1);
+  const event = events.items[0]!;
+  expect(event.arguments.day).toBe('Friday');
+  const response = { headers, data: { content: 'Friday, 19:00.' } };
+  expect((await page.request.post(`${api}/interactions/${event.id}/respond`, response)).status()).toBe(200);
+  expect((await page.request.post(`${api}/interactions/${event.id}/respond`, response)).status()).toBe(200);
+  await expect(page.getByRole('region', { name: 'Bot command response' }).getByText('Friday, 19:00.')).toBeVisible();
+  const snapshot = await page.request.get(`${root}/channels/${general}/messages`);
+  expect((await snapshot.json() as { messages: unknown[] }).messages).toEqual([]);
+  const url = api + '/channels/' + general + '/messages';
+  const post = { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, data: { content: 'Pick a time',
+    card: { title: 'Party signup', actions: [{ label: 'Sign up', command: 'расписание', choices: { day: ['Friday', 'Saturday'] } }] } } };
+  const created = await page.request.post(url, post);
+  expect(created.status()).toBe(201);
+  const card = await created.json() as { id: string };
+  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await form.getByLabel('day').selectOption('Saturday');
+  await form.getByLabel('starts_at').fill('20:00');
+  await form.getByRole('button', { name: 'Run bot command' }).click();
+  await expect.poll(async () => (await (await page.request.get(api + '/events?after=' + events.nextCursor, { headers })).json()).items)
+    .toMatchObject([{ sourceMessageId: card.id, arguments: { day: 'Saturday' } }]);
+  const edit = { headers, data: { expectedVersion: 1, content: 'Signup closed', card: null } };
+  expect((await page.request.put(url + '/' + card.id, edit)).status()).toBe(200);
+  expect((await page.request.put(url + '/' + card.id, edit)).status()).toBe(200);
+  await expect(page.getByText('Signup closed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toHaveCount(0);
+  expect((await page.request.put(`${root}/integrations/${installed.bot.id}`, {
+    headers: { 'X-CSRF-TOKEN': csrf }, data: { ...settings, channelIds: [] },
+  })).status()).toBe(200);
+  const after = await page.request.get(`${api}/events?after=${events.nextCursor}`, { headers });
+  expect((await after.json() as { items: unknown[] }).items).toEqual([]);
+  expect((await page.request.post(`${api}/interactions/${event.id}/respond`, response)).status()).toBe(404);
+});
+
+test('a bot application installs by link for owners and admins with commands already registered', async ({ page, browser, baseURL }) => {
+  test.setTimeout(75_000);
+  await register(page, 'Application developer');
+  const first = await createCommunity(page, 'First bot installation');
+  const second = await createCommunity(page, 'Second bot installation');
+  const invite = await createInvitation(page);
+  await page.goto('/bot-applications');
+  await page.getByLabel('Bot name', { exact: true }).fill('Reusable bot');
+  await page.getByLabel('Description', { exact: true }).fill('Posts scheduled announcements.');
+  await page.getByRole('checkbox', { name: 'Send messages', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Accept slash commands', exact: true }).check();
+  await page.getByRole('button', { name: 'Create application', exact: true }).click();
+  const appKey = await page.getByLabel('Copy this key now. It is shown once.').inputValue();
+  const link = await page.getByLabel('Installation link').inputValue();
+  const api = '/api/integrations/v1';
+  const applicationHeaders = { Authorization: `Bearer ${appKey}` };
+  const registerCommands = (description: string) => page.request.put(`${api}/applications/commands`, {
+    headers: applicationHeaders, data: { commands: [{ name: 'schedule', description, arguments: [], publicResponse: false }] },
+  });
+  expect((await registerCommands('View the schedule')).status()).toBe(200);
+  const install = async (installer: Page, group: typeof first) => {
+    await installer.goto(link);
+    await installer.getByRole('combobox', { name: 'Community', exact: true }).selectOption(group.id);
+    await expect(installer.getByRole('checkbox', { name: 'general', exact: true })).toBeChecked();
+    await installer.getByRole('button', { name: 'Install bot', exact: true }).click();
+    await expect(installer).toHaveURL(new RegExp(`/communities/${group.id}#community-integrations$`));
+    await expect(installer.getByRole('heading', { name: 'Reusable bot · Bot' })).toBeVisible();
+  };
+  await install(page, first);
+  const csrf = (await (await page.request.get('/api/v1/account/csrf')).json() as { requestToken: string }).requestToken;
+  const firstRoot = `/api/v1/communities/${first.id}`;
+  const firstPolicy = await (await page.request.get(`${firstRoot}/access`)).json() as components['schemas']['AccessPolicy'];
+  const replacementRole = { id: crypto.randomUUID(), name: 'Bot replacement role', rank: 1, grants: 3 };
+  firstPolicy.roles.push(replacementRole);
+  expect((await page.request.put(`${firstRoot}/access`, {
+    headers: { 'X-CSRF-TOKEN': csrf }, data: { clientRequestId: crypto.randomUUID(), policy: firstPolicy },
+  })).status()).toBe(200);
+  await page.reload();
+  const installedBot = page.getByRole('listitem', { name: 'Reusable bot' });
+  await expect(page.getByLabel('Bot name', { exact: true })).toBeHidden();
+  await expect(installedBot.getByText('Current bot role: everyone')).toBeVisible();
+  await page.getByText('Change bot role and permissions', { exact: true }).click();
+  const editRole = installedBot.getByRole('combobox', { name: 'Bot role', exact: true });
+  await editRole.selectOption(replacementRole.id);
+  await expect(installedBot.getByText('Current bot role: everyone')).toBeVisible();
+  await page.getByRole('button', { name: 'Save bot permissions', exact: true }).click();
+  await expect(installedBot.getByText('Bot role and permissions saved.')).toBeVisible();
+  await expect(installedBot.getByText('Current bot role: Bot replacement role')).toBeVisible();
+  await page.reload();
+  await page.getByText('Change bot role and permissions', { exact: true }).click();
+  await expect(installedBot.getByText('Current bot role: Bot replacement role')).toBeVisible();
+  await expect(editRole).toHaveValue(replacementRole.id);
+  const adminContext = await browser.newContext({ baseURL });
+  try {
+    const admin = await adminContext.newPage();
+    await register(admin, 'Community admin');
+    await admin.goto('/communities');
+    await admin.getByLabel('Invitation code', { exact: true }).fill(invite);
+    await admin.getByRole('button', { name: 'Join community', exact: true }).click();
+    const root = `/api/v1/communities/${second.id}`;
+    await expect.poll(async () => (await admin.request.get(root)).status()).toBe(200);
+    const adminCsrf = (await (await admin.request.get('/api/v1/account/csrf')).json() as { requestToken: string }).requestToken;
+    const requestInstall = (roleId: string, channelId = second.general) => admin.request.post(new URL(link).pathname.replace('/bot-applications/', '/api/v1/bot-applications/'), {
+      headers: { 'X-CSRF-TOKEN': adminCsrf }, data: { communityId: second.id, roleId, channelIds: [channelId],
+        capabilities: { commandsEnabled: true, sendMessages: true, readStructure: false } },
+    });
+    expect((await requestInstall(second.id)).status()).toBe(404);
+    const profile = await (await admin.request.get('/api/v1/account/me')).json() as { id: string };
+    const policy = await (await page.request.get(`${root}/access`)).json() as components['schemas']['AccessPolicy'];
+    const adminRole = { id: crypto.randomUUID(), name: 'Community manager', rank: 10, grants: 96 };
+    const higherRole = { id: crypto.randomUUID(), name: 'Higher role', rank: 20, grants: 3 };
+    const privateChannel = crypto.randomUUID();
+    policy.roles.push(adminRole, higherRole);
+    policy.channels.push({ id: privateChannel, name: 'private', categoryId: null, kind: 'Text' });
+    policy.channelRules.push({ resourceId: privateChannel, roleId: second.id, allow: 0, deny: 1 });
+    policy.members = policy.members.filter(member => member.userId !== profile.id);
+    policy.members.push({ userId: profile.id, roleIds: [adminRole.id] });
+    expect((await page.request.put(`${root}/access`, {
+      headers: { 'X-CSRF-TOKEN': csrf }, data: { clientRequestId: crypto.randomUUID(), policy },
+    })).status()).toBe(200);
+    expect((await requestInstall(higherRole.id)).status()).toBe(403);
+    expect((await requestInstall(second.id, privateChannel)).status()).toBe(403);
+    await install(admin, second);
+  } finally {
+    await adminContext.close();
+  }
+  const list = await page.request.get(`${api}/applications/installations`, { headers: applicationHeaders });
+  expect(list.status()).toBe(200);
+  const installations = await list.json() as { id: string; communityId: string }[];
+  expect(installations).toHaveLength(2);
+  const firstId = installations.find(item => item.communityId === first.id)!.id;
+  const secondId = installations.find(item => item.communityId === second.id)!.id;
+  const commands = (group: typeof first) => page.request.get(`/api/v1/communities/${group.id}/channels/${group.general}/bot-commands`);
+  for (const group of [first, second])
+    expect(await (await commands(group)).json()).toMatchObject([{ definition: { name: 'schedule', description: 'View the schedule' } }]);
+  expect((await registerCommands('Updated schedule')).status()).toBe(200);
+  for (const group of [first, second])
+    expect(await (await commands(group)).json()).toMatchObject([{ definition: { name: 'schedule', description: 'Updated schedule' } }]);
+  const exchange = async (id: string) => {
+    const response = await page.request.post(`${api}/applications/installations/${id}/token`, { headers: applicationHeaders });
+    expect(response.status()).toBe(200);
+    return (await response.json() as { token: string }).token;
+  };
+  const firstKey = await exchange(firstId);
+  const secondKey = await exchange(secondId);
+  const post = (token: string, channel: string) => page.request.post(`${api}/channels/${channel}/messages`, {
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': crypto.randomUUID() }, data: { content: 'Reusable update' },
+  });
+  expect((await post(appKey, first.general)).status()).toBe(403);
+  expect((await post(firstKey, second.general)).status()).toBe(404);
+  expect((await post(firstKey, first.general)).status()).toBe(201);
+  expect((await page.request.delete(`/api/v1/communities/${first.id}/integrations/${firstId}`, { headers: { 'X-CSRF-TOKEN': csrf } })).status()).toBe(200);
+  expect((await post(firstKey, first.general)).status()).toBe(401);
+  expect((await post(secondKey, second.general)).status()).toBe(201);
+});
+
+oauthTest('remote MCP discovers OAuth, honors read-only consent and revokes access', async ({ page, oauthCallback }) => {
+  test.skip(process.env.Mcp__Enabled !== 'true', 'Requires the configured test OAuth client.');
+  await register(page, 'Remote MCP owner');
+  const { id, general } = await createCommunity(page, 'Remote MCP community');
+  const root = `/api/v1/communities/${id}`;
+  const csrf = (await (await page.request.get('/api/v1/account/csrf')).json() as { requestToken: string }).requestToken;
+  const setup = await page.request.post(`${root}/integrations`, { headers: { 'X-CSRF-TOKEN': csrf }, data: {
+    requestId: crypto.randomUUID(), name: 'Remote reader', settings: { roleId: id, channelIds: [general], readStructure: true, sendMessages: false },
+  } });
+  expect(setup.status()).toBe(201);
+  const origin = 'http://127.0.0.1:5174';
+  const resource = origin + '/mcp';
+  const metadata = await page.request.get('/.well-known/oauth-protected-resource/mcp');
+  expect(metadata.status()).toBe(200);
+  expect((await metadata.json() as { resource: string }).resource).toBe(resource);
+  const discovery = await page.request.get('/.well-known/oauth-authorization-server');
+  expect(discovery.status()).toBe(200);
+  const unauthenticated = await page.request.post('/mcp', { data: {} });
+  expect(unauthenticated.status()).toBe(401);
+  expect(unauthenticated.headers()['www-authenticate']).toContain('resource_metadata=');
+  const redirect = oauthCallback;
+  const verifier = randomBytes(48).toString('base64url');
+  const parameters = new URLSearchParams({
+    client_id: 'dosvyazi-e2e', redirect_uri: redirect, response_type: 'code', code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'), resource, scope: 'structure.read offline_access', state: crypto.randomUUID(),
+  });
+  const wrongResource = new URLSearchParams(parameters);
+  wrongResource.set('resource', origin + '/different-resource');
+  const rejected = await page.request.get('/oauth/mcp/authorize?' + wrongResource, { maxRedirects: 0 });
+  if (rejected.status() === 302) expect(new URL(rejected.headers()['location']!).searchParams.get('error')).toBe('invalid_target');
+  else expect(await rejected.text()).toContain('invalid_target');
+  await page.goto('/oauth/mcp/authorize?' + parameters);
+  await expect(page.getByRole('heading', { name: 'Connect an AI client' })).toBeVisible();
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page).toHaveURL(/mcp-test-callback\?.*code=/);
+  const callback = new URL(page.url());
+  expect(callback.searchParams.get('state')).toBe(parameters.get('state'));
+  const token = await page.request.post('/oauth/mcp/token', { form: {
+    grant_type: 'authorization_code', client_id: 'dosvyazi-e2e', redirect_uri: redirect, resource, code_verifier: verifier,
+    code: callback.searchParams.get('code')!,
+  } });
+  expect(token.status()).toBe(200);
+  const { access_token: accessToken, refresh_token: refreshToken } = await token.json() as { access_token: string; refresh_token: string };
+  expect(refreshToken).toBeTruthy();
+  const mcp = new Client({ name: 'dosvyazi-remote-test', version: '1.0.0' });
+  await mcp.connect(new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers: { Authorization: `Bearer ${accessToken}` } } }));
+  try {
+    expect((await mcp.listTools()).tools.map(tool => tool.name)).toContain('account_read_channel_messages');
+    expect((await mcp.callTool({ name: 'community_get_structure' })).isError).not.toBe(true);
+    expect((await mcp.callTool({ name: 'account_list_communities' })).isError).toBe(true);
+    expect((await mcp.callTool({ name: 'community_apply_changes', arguments: { planId: crypto.randomUUID() } })).isError).toBe(true);
+    const grants = await page.request.get(`${root}/integrations/mcp-grants`);
+    const rows = await grants.json() as { id: string }[];
+    expect(rows).toHaveLength(1);
+    expect((await page.request.delete(`${root}/integrations/mcp-grants/${rows[0]!.id}`, { headers: { 'X-CSRF-TOKEN': csrf } })).status()).toBe(204);
+    expect((await mcp.callTool({ name: 'community_get_structure' })).isError).toBe(true);
+    const refresh = await page.request.post('/oauth/mcp/token', { form: {
+      grant_type: 'refresh_token', client_id: 'dosvyazi-e2e', resource, refresh_token: refreshToken,
+    } });
+    expect(refresh.status()).toBe(400);
+  } finally {
+    await mcp.close();
+  }
+});
+
+oauthTest('an account MCP client reads an approved channel by name and loses access after disconnect', async ({ page, browser, baseURL, oauthCallback }) => {
+  test.skip(process.env.Mcp__Enabled !== 'true', 'Requires the configured test OAuth client.');
+  test.setTimeout(75_000);
+  await register(page, 'Chat owner');
+  const shared = await createCommunity(page, 'Shared agent community');
+  const invite = await createInvitation(page);
+  const root = `/api/v1/communities/${shared.id}`;
+  const csrf = (await (await page.request.get('/api/v1/account/csrf')).json() as { requestToken: string }).requestToken;
+  const policy = await (await page.request.get(`${root}/access`)).json() as components['schemas']['AccessPolicy'];
+  const hidden = crypto.randomUUID();
+  policy.channels.push({ id: hidden, categoryId: null, name: 'hidden-agent-test', kind: 'Text' });
+  policy.channelRules.push({ resourceId: hidden, roleId: shared.id, allow: 0, deny: 1 });
+  expect((await page.request.put(`${root}/access`, {
+    headers: { 'X-CSRF-TOKEN': csrf }, data: { clientRequestId: crypto.randomUUID(), policy },
+  })).status()).toBe(200);
+  for (const content of ['Earlier note', 'Latest note'])
+    expect((await page.request.post(`${root}/channels/${shared.general}/messages`, {
+      headers: { 'X-CSRF-TOKEN': csrf }, data: { content, clientMessageId: crypto.randomUUID() },
+    })).status()).toBe(201);
+  const context = await browser.newContext({ baseURL });
+  try {
+    const member = await context.newPage();
+    await register(member, 'Chat reader');
+    const unshared = await createCommunity(member, 'Unshared agent community');
+    await member.goto('/communities');
+    await member.getByLabel('Invitation code', { exact: true }).fill(invite);
+    await member.getByRole('button', { name: 'Join community', exact: true }).click();
+    await expect.poll(async () => (await member.request.get(root)).status()).toBe(200);
+
+    const resource = new URL('/mcp', baseURL!).href;
+    const verifier = randomBytes(48).toString('base64url');
+    const parameters = new URLSearchParams({
+      client_id: 'dosvyazi-e2e', redirect_uri: oauthCallback, response_type: 'code', code_challenge_method: 'S256',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'), resource, scope: 'chat.read offline_access', state: crypto.randomUUID(),
+    });
+    await member.goto('/oauth/mcp/authorize?' + parameters);
+    await expect(member.getByRole('checkbox', { name: 'Unshared agent community', exact: true })).not.toBeChecked();
+    await member.getByRole('checkbox', { name: 'Shared agent community', exact: true }).check();
+    await member.getByRole('button', { name: 'Allow', exact: true }).click();
+    await expect(member).toHaveURL(/mcp-test-callback\?.*code=/);
+    const callback = new URL(member.url());
+    expect(callback.searchParams.get('state')).toBe(parameters.get('state'));
+    const token = await member.request.post('/oauth/mcp/token', { form: {
+      grant_type: 'authorization_code', client_id: 'dosvyazi-e2e', redirect_uri: oauthCallback, resource, code_verifier: verifier,
+      code: callback.searchParams.get('code')!,
+    } });
+    expect(token.status()).toBe(200);
+    const access = await token.json() as { access_token: string; refresh_token: string };
+    const mcp = new Client({ name: 'dosvyazi-account-test', version: '1.0.0' });
+    await mcp.connect(new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers: { Authorization: `Bearer ${access.access_token}` } } }));
+    try {
+      const list = await mcp.callTool({ name: 'account_list_communities' });
+      expect(JSON.stringify(list)).toContain('Shared agent community');
+      expect(JSON.stringify(list)).not.toContain('Unshared agent community');
+      const channels = await mcp.callTool({ name: 'account_list_text_channels', arguments: { community: shared.id } });
+      expect(JSON.stringify(channels)).toContain('general');
+      expect(JSON.stringify(channels)).not.toContain('hidden-agent-test');
+      const read = (community: string, channel: string) =>
+        mcp.callTool({ name: 'account_read_channel_messages', arguments: { community, channel, limit: 1 } });
+      const history = await read('shared agent community', '#general');
+      expect(history.structuredContent).toMatchObject({ messages: [{ content: 'Latest note', authorName: 'Chat owner' }] });
+      expect((await read(shared.id, hidden)).isError).toBe(true);
+      expect((await read(unshared.id, unshared.general)).isError).toBe(true);
+      expect((await mcp.callTool({ name: 'community_get_structure' })).isError).toBe(true);
+      await member.goto('/account');
+      await member.getByRole('button', { name: 'Disconnect AI client', exact: true }).click();
+      await expect(member.getByText('No AI clients can read your community chats.')).toBeVisible();
+      expect((await read(shared.id, shared.general)).isError).toBe(true);
+      const refresh = await member.request.post('/oauth/mcp/token', { form: {
+        grant_type: 'refresh_token', client_id: 'dosvyazi-e2e', resource, refresh_token: access.refresh_token,
+      } });
+      expect(refresh.status()).toBe(400);
+    } finally {
+      await mcp.close();
+    }
+  } finally {
+    await context.close();
+  }
+});

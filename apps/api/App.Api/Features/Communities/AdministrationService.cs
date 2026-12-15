@@ -87,7 +87,7 @@ public sealed class AdministrationService(AppDbContext db, Microsoft.Extensions.
             await db.CategoryRoleRules.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.CategoryId).ThenBy(r => r.RoleId).Select(r => new ResourceRule(r.CategoryId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct),
             await db.ChannelRoleRules.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.ChannelId).ThenBy(r => r.RoleId).Select(r => new ResourceRule(r.ChannelId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct), c.VoiceCategoryId,
             await db.VoiceRoleRules.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.RoleId).Select(r => new ResourceRule(r.ChannelId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct),
-            await db.VoiceRooms.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.ChannelId != id).ThenBy(r => r.Name).Select(r => new VoiceChannelPolicy(r.ChannelId, r.Name, r.CategoryId)).ToArrayAsync(ct));
+            await db.VoiceRooms.AsNoTracking().Where(r => r.CommunityId == id && r.TemporaryEndsAt == null).OrderBy(r => r.ChannelId != id).ThenBy(r => r.Name).Select(r => new VoiceChannelPolicy(r.ChannelId, r.Name, r.CategoryId)).ToArrayAsync(ct));
         await tx.CommitAsync(ct);
         return result;
     }

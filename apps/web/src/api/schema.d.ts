@@ -2082,6 +2082,1453 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bot-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotApplicationDto"][];
+                        "application/json": components["schemas"]["BotApplicationDto"][];
+                        "text/json": components["schemas"]["BotApplicationDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBotApplication"];
+                    "text/json": components["schemas"]["CreateBotApplication"];
+                    "application/*+json": components["schemas"]["CreateBotApplication"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApplicationCredential"];
+                        "application/json": components["schemas"]["ApplicationCredential"];
+                        "text/json": components["schemas"]["ApplicationCredential"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-applications/installable-communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CommunitySummary"][];
+                        "application/json": components["schemas"]["CommunitySummary"][];
+                        "text/json": components["schemas"]["CommunitySummary"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-applications/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApplicationCredential"];
+                        "application/json": components["schemas"]["ApplicationCredential"];
+                        "text/json": components["schemas"]["ApplicationCredential"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-applications/{id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotApplicationDto"];
+                        "application/json": components["schemas"]["BotApplicationDto"];
+                        "text/json": components["schemas"]["BotApplicationDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InstallBotApplication"];
+                    "text/json": components["schemas"]["InstallBotApplication"];
+                    "application/*+json": components["schemas"]["InstallBotApplication"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RuntimeInstallation"];
+                        "application/json": components["schemas"]["RuntimeInstallation"];
+                        "text/json": components["schemas"]["RuntimeInstallation"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/applications/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RuntimeInstallation"][];
+                        "application/json": components["schemas"]["RuntimeInstallation"][];
+                        "text/json": components["schemas"]["RuntimeInstallation"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/applications/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotCommandRegistration"];
+                    "text/json": components["schemas"]["BotCommandRegistration"];
+                    "application/*+json": components["schemas"]["BotCommandRegistration"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCommandDefinition"][];
+                        "application/json": components["schemas"]["BotCommandDefinition"][];
+                        "text/json": components["schemas"]["BotCommandDefinition"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/applications/installations/{id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RuntimeCredential"];
+                        "application/json": components["schemas"]["RuntimeCredential"];
+                        "text/json": components["schemas"]["RuntimeCredential"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotDto"][];
+                        "application/json": components["schemas"]["BotDto"][];
+                        "text/json": components["schemas"]["BotDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBotRequest"];
+                    "text/json": components["schemas"]["CreateBotRequest"];
+                    "application/*+json": components["schemas"]["CreateBotRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCredential"];
+                        "application/json": components["schemas"]["BotCredential"];
+                        "text/json": components["schemas"]["BotCredential"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotSettings"];
+                    "text/json": components["schemas"]["BotSettings"];
+                    "application/*+json": components["schemas"]["BotSettings"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCredential"];
+                        "application/json": components["schemas"]["BotCredential"];
+                        "text/json": components["schemas"]["BotCredential"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCredential"];
+                        "application/json": components["schemas"]["BotCredential"];
+                        "text/json": components["schemas"]["BotCredential"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCredential"];
+                        "application/json": components["schemas"]["BotCredential"];
+                        "text/json": components["schemas"]["BotCredential"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/{id}/test-message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotTestRequest"];
+                    "text/json": components["schemas"]["BotTestRequest"];
+                    "application/*+json": components["schemas"]["BotTestRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/change-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StructurePlanDto"][];
+                        "application/json": components["schemas"]["StructurePlanDto"][];
+                        "text/json": components["schemas"]["StructurePlanDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/change-plans/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlanReviewRequest"];
+                    "text/json": components["schemas"]["PlanReviewRequest"];
+                    "application/*+json": components["schemas"]["PlanReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StructurePlanDto"];
+                        "application/json": components["schemas"]["StructurePlanDto"];
+                        "text/json": components["schemas"]["StructurePlanDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/{id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ManagedBotCommand"][];
+                        "application/json": components["schemas"]["ManagedBotCommand"][];
+                        "text/json": components["schemas"]["ManagedBotCommand"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/{id}/commands/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotCommandPolicy"];
+                    "text/json": components["schemas"]["BotCommandPolicy"];
+                    "application/*+json": components["schemas"]["BotCommandPolicy"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ManagedBotCommand"];
+                        "application/json": components["schemas"]["ManagedBotCommand"];
+                        "text/json": components["schemas"]["ManagedBotCommand"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/community/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotRoleList"];
+                        "application/json": components["schemas"]["BotRoleList"];
+                        "text/json": components["schemas"]["BotRoleList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/community/roles/{role}/channels/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    role: string;
+                    channel: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RoleAccess"];
+                        "application/json": components["schemas"]["RoleAccess"];
+                        "text/json": components["schemas"]["RoleAccess"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/community/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotStructure"];
+                        "application/json": components["schemas"]["BotStructure"];
+                        "text/json": components["schemas"]["BotStructure"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/channels/{channel}/messages/{message}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    channel: string;
+                    message: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotMessageEdit"];
+                    "text/json": components["schemas"]["BotMessageEdit"];
+                    "application/*+json": components["schemas"]["BotMessageEdit"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/channels/{channel}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    channel: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotPostRequest"];
+                    "text/json": components["schemas"]["BotPostRequest"];
+                    "application/*+json": components["schemas"]["BotPostRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/community/change-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StructurePlanRequest"];
+                    "text/json": components["schemas"]["StructurePlanRequest"];
+                    "application/*+json": components["schemas"]["StructurePlanRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StructurePlanDto"];
+                        "application/json": components["schemas"]["StructurePlanDto"];
+                        "text/json": components["schemas"]["StructurePlanDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/community/change-plans/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StructurePlanDto"];
+                        "application/json": components["schemas"]["StructurePlanDto"];
+                        "text/json": components["schemas"]["StructurePlanDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotCommandRegistration"];
+                    "text/json": components["schemas"]["BotCommandRegistration"];
+                    "application/*+json": components["schemas"]["BotCommandRegistration"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCommandDefinition"][];
+                        "application/json": components["schemas"]["BotCommandDefinition"][];
+                        "text/json": components["schemas"]["BotCommandDefinition"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    after?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotEventPage"];
+                        "application/json": components["schemas"]["BotEventPage"];
+                        "text/json": components["schemas"]["BotEventPage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/interactions/{id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotPostRequest"];
+                    "text/json": components["schemas"]["BotPostRequest"];
+                    "application/*+json": components["schemas"]["BotPostRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotInvocation"];
+                        "application/json": components["schemas"]["BotInvocation"];
+                        "text/json": components["schemas"]["BotInvocation"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/channels/{channel}/bot-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    channel: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AvailableBotCommand"][];
+                        "application/json": components["schemas"]["AvailableBotCommand"][];
+                        "text/json": components["schemas"]["AvailableBotCommand"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    channel: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotInvocationRequest"];
+                    "text/json": components["schemas"]["BotInvocationRequest"];
+                    "application/*+json": components["schemas"]["BotInvocationRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotInvocation"];
+                        "application/json": components["schemas"]["BotInvocation"];
+                        "text/json": components["schemas"]["BotInvocation"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/channels/{channel}/bot-commands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    channel: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotInvocation"];
+                        "application/json": components["schemas"]["BotInvocation"];
+                        "text/json": components["schemas"]["BotInvocation"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/mcp-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["McpGrantDto"][];
+                        "application/json": components["schemas"]["McpGrantDto"][];
+                        "text/json": components["schemas"]["McpGrantDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/mcp-grants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/mcp-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["McpAccountGrantsResult"];
+                        "application/json": components["schemas"]["McpAccountGrantsResult"];
+                        "text/json": components["schemas"]["McpAccountGrantsResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/mcp-grants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/gatherings/{id}/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GatheringRoomRequest"];
+                    "text/json": components["schemas"]["GatheringRoomRequest"];
+                    "application/*+json": components["schemas"]["GatheringRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GatheringDto"];
+                        "application/json": components["schemas"]["GatheringDto"];
+                        "text/json": components["schemas"]["GatheringDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/communities/{community}/gatherings": {
         parameters: {
             query?: never;
@@ -3096,6 +4543,419 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GameSearch"];
+                        "application/json": components["schemas"]["GameSearch"];
+                        "text/json": components["schemas"]["GameSearch"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SelectGameRequest"];
+                    "text/json": components["schemas"]["SelectGameRequest"];
+                    "application/*+json": components["schemas"]["SelectGameRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GameCard"];
+                        "application/json": components["schemas"]["GameCard"];
+                        "text/json": components["schemas"]["GameCard"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/windows-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GameRule"][];
+                        "application/json": components["schemas"]["GameRule"][];
+                        "text/json": components["schemas"]["GameRule"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    user: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CollectionCard"][];
+                        "application/json": components["schemas"]["CollectionCard"][];
+                        "text/json": components["schemas"]["CollectionCard"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveCollection"];
+                    "text/json": components["schemas"]["SaveCollection"];
+                    "application/*+json": components["schemas"]["SaveCollection"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CollectionCard"][];
+                        "application/json": components["schemas"]["CollectionCard"][];
+                        "text/json": components["schemas"]["CollectionCard"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    users?: string[];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ActivityCard"][];
+                        "application/json": components["schemas"]["ActivityCard"][];
+                        "text/json": components["schemas"]["ActivityCard"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/me/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartActivity"];
+                    "text/json": components["schemas"]["StartActivity"];
+                    "application/*+json": components["schemas"]["StartActivity"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ActivityCard"];
+                        "application/json": components["schemas"]["ActivityCard"];
+                        "text/json": components["schemas"]["ActivityCard"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/me/activity/{id}/lease": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/me/activity/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMatch"];
+                    "text/json": components["schemas"]["UpdateMatch"];
+                    "application/*+json": components["schemas"]["UpdateMatch"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-games/me/activity/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5455,6 +7315,35 @@ export interface components {
             version: string;
             appliedVersion: string;
         };
+        ActivityCard: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            id: string;
+            game: components["schemas"]["GameCard"];
+            automatic: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            details?: null | components["schemas"]["MatchDetails"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            presenceRevision: number | string;
+        };
+        AppCapabilities: {
+            readStructure: boolean;
+            sendMessages: boolean;
+            commandsEnabled: boolean;
+        };
+        ApplicationCredential: {
+            application: components["schemas"]["BotApplicationDto"];
+            token: null | string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         AttachmentDto: {
             id: string;
             name: string;
@@ -5478,6 +7367,14 @@ export interface components {
             targetId: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: uuid */
+            botInstallationId?: null | string;
+        };
+        AvailableBotCommand: {
+            /** Format: uuid */
+            botId: string;
+            botName: string;
+            definition: components["schemas"]["BotCommandDefinition"];
         };
         BanMemberRequest: {
             banned: boolean;
@@ -5513,6 +7410,163 @@ export interface components {
             tags: string[];
             /** @default false */
             removed: boolean;
+        };
+        BotAction: {
+            label: string;
+            command: string;
+            choices?: null | {
+                [key: string]: string[];
+            };
+        };
+        BotApplicationDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            capabilities: components["schemas"]["AppCapabilities"];
+        };
+        BotArgument: {
+            name: string;
+            type: string;
+            required: boolean;
+        };
+        BotCard: {
+            title: string;
+            actions: components["schemas"]["BotAction"][];
+            description?: null | string;
+        };
+        BotCategory: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            canCreate: boolean;
+        };
+        BotChannel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: string;
+            /** Format: uuid */
+            categoryId: null | string;
+        };
+        BotCommandDefinition: {
+            name: string;
+            description: string;
+            arguments: components["schemas"]["BotArgument"][];
+            publicResponse: boolean;
+        };
+        BotCommandPolicy: {
+            roleIds: string[];
+            channelIds: string[];
+        };
+        BotCommandRegistration: {
+            commands: components["schemas"]["BotCommandDefinition"][];
+        };
+        BotCredential: {
+            bot: components["schemas"]["BotDto"];
+            token: null | string;
+        };
+        BotDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            settings: components["schemas"]["BotSettings"];
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            disabled: boolean;
+            /** Format: uuid */
+            applicationId?: null | string;
+        };
+        BotEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            callerId: string;
+            command: string;
+            arguments: {
+                [key: string]: boolean | number | string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            sourceMessageId?: null | string;
+            /** Format: int64 */
+            sourceVersion?: null | number | string;
+        };
+        BotEventPage: {
+            items: components["schemas"]["BotEvent"][];
+            /** Format: uuid */
+            nextCursor: null | string;
+        };
+        BotInvocation: {
+            /** Format: uuid */
+            id: string;
+            command: string;
+            status: string;
+            /** Format: date-time */
+            expiresAt: string;
+            response: null | string;
+            /** Format: uuid */
+            messageId: null | string;
+        };
+        BotInvocationRequest: {
+            /** Format: uuid */
+            botId: string;
+            command: string;
+            /** Format: uuid */
+            requestId: string;
+            arguments: {
+                [key: string]: boolean | number | string;
+            };
+            /** Format: uuid */
+            sourceMessageId?: null | string;
+            /** Format: int64 */
+            sourceVersion?: null | number | string;
+        };
+        BotMessageEdit: {
+            /** Format: int64 */
+            expectedVersion: number | string;
+            content: string;
+            card?: null | components["schemas"]["BotCard"];
+        };
+        BotPostRequest: {
+            content: string;
+            card?: null | components["schemas"]["BotCard"];
+        };
+        BotRoleList: {
+            roles: components["schemas"]["CommunityRole"][];
+        };
+        BotSettings: {
+            /** Format: uuid */
+            roleId: string;
+            channelIds: string[];
+            readStructure: boolean;
+            sendMessages: boolean;
+            /** @default false */
+            planChanges: boolean;
+            /** @default false */
+            applyChanges: boolean;
+            automaticCategoryIds?: null | string[];
+            /** @default false */
+            commandsEnabled: boolean;
+        };
+        BotStructure: {
+            revision: string;
+            categories: components["schemas"]["BotCategory"][];
+            channels: components["schemas"]["BotChannel"][];
+            /** @default false */
+            canCreateAtRoot: boolean;
+        };
+        BotTestRequest: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            requestId: string;
+            content: string;
         };
         CapacityRequest: {
             /** Format: uuid */
@@ -5585,6 +7639,15 @@ export interface components {
             /** @default false */
             done: boolean;
         };
+        CollectionCard: {
+            game: components["schemas"]["GameCard"];
+            list: string;
+        };
+        CollectionEntry: {
+            /** Format: uuid */
+            gameId: string;
+            list: string;
+        };
         CommunityConfiguration: {
             format: string;
             /** Format: int32 */
@@ -5624,6 +7687,17 @@ export interface components {
             canViewVoice: boolean;
             voiceChannels?: null | components["schemas"]["VoiceChannelSummary"][];
         };
+        CommunityRole: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            communityId?: string;
+            name?: string;
+            /** Format: int32 */
+            grants?: number | string;
+            /** Format: int32 */
+            rank?: number | string;
+        };
         CommunitySummary: {
             id: string;
             name: string;
@@ -5640,6 +7714,19 @@ export interface components {
             clientRequestId: string;
             name: string;
             configuration: components["schemas"]["JsonElement"];
+        };
+        CreateBotApplication: {
+            /** Format: uuid */
+            requestId: string;
+            name: string;
+            description: string;
+            capabilities: components["schemas"]["AppCapabilities"];
+        };
+        CreateBotRequest: {
+            /** Format: uuid */
+            requestId: string;
+            name: string;
+            settings: components["schemas"]["BotSettings"];
         };
         CreateCommunityRequest: {
             /** Format: uuid */
@@ -5763,6 +7850,18 @@ export interface components {
             expectedVersion: string;
             content: string;
         };
+        EffectiveChannelAccess: {
+            /** Format: int32 */
+            permissions: number | string;
+            sendDeniedBy: null | string;
+            voiceDeniedBy: null | string;
+            view?: boolean;
+            send?: boolean;
+            connect?: boolean;
+            speak?: boolean;
+            shareScreen?: boolean;
+            useCamera?: boolean;
+        };
         EmojiDto: {
             id: string;
             name: string;
@@ -5795,6 +7894,25 @@ export interface components {
         FoundationInfo: {
             product: string;
             milestone: string;
+        };
+        GameCard: {
+            /** Format: uuid */
+            id: null | string;
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            thumbnail: null | string;
+            cover: null | string;
+            /** Format: int64 */
+            igdbId: null | number | string;
+        };
+        GameRule: {
+            executable: string;
+            game: components["schemas"]["GameCard"];
+        };
+        GameSearch: {
+            games: components["schemas"]["GameCard"][];
+            externalAvailable: boolean;
         };
         GatheringCandidate: {
             id: string;
@@ -5855,6 +7973,12 @@ export interface components {
             comments: components["schemas"]["GatheringCommentDto"][];
             /** Format: int32 */
             capacity?: null | number | string;
+            /** Format: uuid */
+            readyCheckId?: null | string;
+            /** @default false */
+            voiceEnabled: boolean;
+            /** @default false */
+            canEnableVoice: boolean;
         };
         GatheringInviteDto: {
             userId: string;
@@ -5863,6 +7987,8 @@ export interface components {
             currentMember: boolean;
             /** @default None */
             place: string;
+            /** @default false */
+            ready: boolean;
         };
         GatheringList: {
             items: components["schemas"]["GatheringDto"][];
@@ -5930,11 +8056,27 @@ export interface components {
             planJson: string;
             responsesJson: string;
         };
+        GatheringRoomRequest: {
+            /** Format: uuid */
+            clientRequestId: string;
+            expectedVersion: string;
+            action: string;
+            /** Format: uuid */
+            checkId: null | string;
+        };
         GatheringStatusRequest: {
             /** Format: uuid */
             clientRequestId: string;
             expectedVersion: string;
             status: string;
+        };
+        InstallBotApplication: {
+            /** Format: uuid */
+            communityId: string;
+            /** Format: uuid */
+            roleId: string;
+            channelIds: string[];
+            capabilities: components["schemas"]["AppCapabilities"];
         };
         InviteSummary: {
             id: string;
@@ -5957,6 +8099,42 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+        };
+        ManagedBotCommand: {
+            definition: components["schemas"]["BotCommandDefinition"];
+            policy: components["schemas"]["BotCommandPolicy"];
+        };
+        MatchDetails: {
+            mode: null | string;
+            map: null | string;
+            phase: null | string;
+            /** Format: int32 */
+            partySize: null | number | string;
+            /** Format: int32 */
+            partyMax: null | number | string;
+            /** Format: int64 */
+            startedAt: null | number | string;
+        };
+        McpAccountGrantDto: {
+            /** Format: uuid */
+            id: string;
+            clientName: string;
+            /** Format: date-time */
+            expiresAt: string;
+            communityNames: string[];
+        };
+        McpAccountGrantsResult: {
+            enabled: boolean;
+            grants: components["schemas"]["McpAccountGrantDto"][];
+        };
+        McpGrantDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            botId: string;
+            clientName: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         MemberRolePolicy: {
             /** Format: uuid */
@@ -6003,6 +8181,9 @@ export interface components {
             reactions?: null | components["schemas"]["ReactionDto"][];
             replyToId?: null | string;
             mentionUserIds?: null | string[];
+            /** @default user */
+            authorKind: string;
+            card?: null | components["schemas"]["BotCard"];
         };
         MessageEvent: {
             eventId: string;
@@ -6043,6 +8224,9 @@ export interface components {
         PasswordRecoveryResponse: {
             message: string;
             developmentLink?: null | string;
+        };
+        PlanReviewRequest: {
+            approve: boolean;
         };
         PollCreateRequest: {
             /** Format: uuid */
@@ -6193,6 +8377,17 @@ export interface components {
             /** Format: int32 */
             deny: number | string;
         };
+        RoleAccess: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            channelId: string;
+            effective: components["schemas"]["EffectiveChannelAccess"];
+            /** Format: int32 */
+            baseGrants: number | string;
+            category: components["schemas"]["ResourceRule"][];
+            channel: components["schemas"]["ResourceRule"][];
+        };
         RolePolicy: {
             /** Format: uuid */
             id: string;
@@ -6205,10 +8400,34 @@ export interface components {
              */
             rank: number | string;
         };
+        RoleRuleChange: {
+            /** Format: uuid */
+            roleId: string;
+            role: string;
+            permission: string;
+            before: string;
+            after: string;
+            /** Format: int32 */
+            bit: number | string;
+        };
+        RuntimeCredential: {
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        RuntimeInstallation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            communityId: string;
+        };
         SaveAccessRequest: {
             /** Format: uuid */
             clientRequestId: string;
             policy: components["schemas"]["AccessPolicy"];
+        };
+        SaveCollection: {
+            entries: components["schemas"]["CollectionEntry"][];
         };
         SavePackRequest: {
             saved: boolean;
@@ -6225,6 +8444,11 @@ export interface components {
             /** Format: uuid */
             userId: string;
             confirmed: boolean;
+        };
+        SelectGameRequest: {
+            /** Format: int64 */
+            igdbId: null | number | string;
+            title: null | string;
         };
         SendMessageRequest: {
             /** Format: uuid */
@@ -6255,6 +8479,17 @@ export interface components {
             replyToId: null | string;
             mentionUserIds: string[];
             attachment?: null | components["schemas"]["AttachmentDto"];
+        };
+        StartActivity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            gameId: string;
+            automatic: boolean;
+            /** Format: uuid */
+            replaces: null | string;
+            /** Format: int32 */
+            hours: null | number | string;
         };
         StartCallRequest: {
             /** Format: uuid */
@@ -6288,6 +8523,65 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        StructureChange: {
+            op: string;
+            /** Format: uuid */
+            resourceId: string;
+            kind: string;
+            previousName: null | string;
+            name: string;
+            /** Format: uuid */
+            previousCategoryId: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            previousCategory: null | string;
+            category: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            gainVisibility: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            loseVisibility: number | string;
+            rule?: null | components["schemas"]["RoleRuleChange"];
+        };
+        StructureOperation: {
+            op: string;
+            name: null | string;
+            kind: null | string;
+            /** Format: uuid */
+            resourceId: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            ref: null | string;
+            parentRef: null | string;
+            /** Format: uuid */
+            roleId?: null | string;
+            roleRef?: null | string;
+            targetRef?: null | string;
+            permission?: null | string;
+            decision?: null | string;
+        };
+        StructurePlanDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            botId: string;
+            baseRevision: string;
+            /** Format: date-time */
+            expiresAt: string;
+            status: string;
+            changes: components["schemas"]["StructureChange"][];
+            reviewPath: string;
+            appliedRevision: null | string;
+        };
+        StructurePlanRequest: {
+            baseRevision: string;
+            operations: components["schemas"]["StructureOperation"][];
+        };
         ThreadDto: {
             id: string;
             parentChannelId: string;
@@ -6311,6 +8605,13 @@ export interface components {
             threads: components["schemas"]["ThreadDto"][];
             before: null | string;
             hasMore: boolean;
+        };
+        UpdateMatch: {
+            /** Format: uuid */
+            gameId: string;
+            /** Format: int32 */
+            revision: number | string;
+            details: null | components["schemas"]["MatchDetails"];
         };
         UpdateProfileRequest: {
             displayName: string;
@@ -6388,6 +8689,8 @@ export interface components {
             canShareScreen: boolean;
             /** @default false */
             canUseCamera: boolean;
+            /** Format: date-time */
+            closingAt?: null | string;
         };
     };
     responses: never;

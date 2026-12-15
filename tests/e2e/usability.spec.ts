@@ -1,4 +1,4 @@
-import { createInvitation, changeLanguage, communityOverview, composerTools, messageAction, workspaceLink } from './workspace-navigation';
+import { communitySection, createInvitation, changeLanguage, communityOverview, composerTools, messageAction, workspaceLink } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
@@ -136,7 +136,7 @@ test('PNG previews lose their local URL when actual community access is revoked'
     const history = await (await peer.request.get('/api/v1' + new URL(channelUrl).pathname + '/messages')).json() as { messages: { attachment?: { id: string } }[] };
     const attachmentId = history.messages.find(m => m.attachment)?.attachment?.id;
     expect(attachmentId).toBeTruthy();
-    await communityOverview(page); await page.getByRole('button', { name: 'Ban PNG viewer', exact: true }).click();
+    await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Ban PNG viewer', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect(peer.getByRole('heading', { name: 'Community unavailable.', exact: true })).toBeVisible({ timeout: 20000 });
     await expect(image).toHaveCount(0); expect(await isBlobAvailable(peer, localUrl)).toBe(false);

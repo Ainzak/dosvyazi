@@ -50,6 +50,12 @@ The `/hubs/gatherings` SignalR hub requires a current authenticated session, act
 
 The worker is enabled by default. `Gatherings__WorkerEnabled=false` disables it for controlled integration fixtures; HTTP persistence and recovery still work. The initial in-process routing registry supports one API process; scaling to multiple hosts requires a separate reviewed delivery design.
 
+## Ready checks and temporary voice
+
+Organizers and gathering managers can start or restart a ready check. Only confirmed invitees with a seat can answer. A fresh check invalidates previous answers. The count excludes the organizer and reserve.
+
+A gathering manager with Manage Channels can enable a room opening ten minutes before the start. Only the organizer and confirmed invitees with a seat are eligible, subject to normal voice permissions. Complete or cancel the gathering to close it. During the five-minute grace period active voice sessions receive a local cue and a closing time through their own voice state. No chat message is posted. Sound settings and deafen apply. New participants cannot enter. At expiry the voice worker revokes leases and requests room deletion, retrying if the media service is unavailable.
+
 ## Covers and verification
 
 Covers use the existing private filesystem store and shared quota, outside the public web root. PNG/JPEG uploads are bounded to 2 MiB and 2048×2048; signature/header dimensions are checked, without full decoding or malware scanning. Stored bytes determine the response MIME type. Each download checks current authorization and the current cover pointer, and returns no-store/nosniff/sandbox headers. Replacement/removal retires the old image; the existing cleanup worker purges known retired files. Uncertain orphan files are retained under the existing attachment policy. See [private storage configuration](attachments.md).

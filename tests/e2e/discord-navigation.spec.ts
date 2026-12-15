@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { closeWorkspaceNavigation, communityMenu, createInvitation, openWorkspaceNavigation, preferJoinMuted, workspaceLink } from './workspace-navigation';
+import { communitySection, closeCommunitySettings, closeWorkspaceNavigation, communityMenu, createInvitation, openWorkspaceNavigation, preferJoinMuted, workspaceLink } from './workspace-navigation';
 test.use({ serviceWorkers: 'block' });
 
 async function register(page: Page, name: string) {
@@ -55,6 +55,11 @@ test('community menu, one-click voice, sidebar voice names, join preference and 
     await expect(member).toHaveURL(/\/communities\/[^/]+\/voice$/);
     await expect(dock(member)).toContainText('Connected · Muted', { timeout: 20_000 });
     await expect(member.getByRole('button', { name: 'Join voice', exact: true })).toHaveCount(0);
+
+    await communitySection(member, 'My permissions');
+    await expect(member.locator('.rights-result')).toBeVisible();
+    await closeCommunitySettings(member);
+    await expect(dock(member)).toContainText('Connected · Muted');
 
     // Someone outside voice sees who is connected, from #general.
     await workspaceLink(page, 'general');

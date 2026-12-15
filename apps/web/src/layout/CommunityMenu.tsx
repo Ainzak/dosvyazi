@@ -40,13 +40,13 @@ export function CommunityMenu({ community, user }: { community: CommunityDetails
       <strong>{community.name}</strong>{open ? <X size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}</button>
     {open && <div id={id} className="community-menu-panel" role="group" aria-label={t('Community menu')}>
       {(permissions & invitePermission) !== 0 && <button type="button" className="accent" onClick={() => choose('invite')}><UserPlus size={16} aria-hidden="true" />{t('Invite people')}</button>}
-      <Link to={`/communities/${community.id}`} onClick={close}><Settings size={16} aria-hidden="true" />{t('Community settings')}</Link>
+      <Link to="#community-settings" state={{ communityOverlay: true }} onClick={close}><Settings size={16} aria-hidden="true" />{t('Community settings')}</Link>
       {(permissions & managePermissions) === managePermissions && <button type="button" onClick={() => choose('channel')}><PlusCircle size={16} aria-hidden="true" />{t('Create channel')}</button>}
       <Link to={`/communities/${community.id}/gatherings`} onClick={close}><CalendarPlus size={16} aria-hidden="true" />{t('Plan a gathering')}</Link>
-      <Link to={`/communities/${community.id}#community-rights`} onClick={close}><ShieldCheck size={16} aria-hidden="true" />{t('My permissions')}</Link>
+      <Link to="#community-rights" state={{ communityOverlay: true }} onClick={close}><ShieldCheck size={16} aria-hidden="true" />{t('My permissions')}</Link>
       {!owner && <><hr /><button type="button" className="danger" onClick={() => { setOpen(false); leave.reset(); confirm.current?.showModal(); }}><LogOut size={16} aria-hidden="true" />{t('Leave community')}</button></>}
     </div>}
-    {(permissions & invitePermission) !== 0 && <InvitePeople key={community.id} community={community.id} user={user} open={dialog === 'invite'} onClose={() => { setDialog(null); trigger.current?.focus(); }} />}
+    {dialog === 'invite' && (permissions & invitePermission) !== 0 && <InvitePeople key={community.id} community={community.id} user={user} open onClose={() => { setDialog(null); trigger.current?.focus(); }} />}
     {(permissions & managePermissions) === managePermissions && <CreateChannel key={`${community.id}:create`} community={community.id} user={user} open={dialog === 'channel'} onClose={() => { setDialog(null); trigger.current?.focus(); }} />}
     {!owner && <dialog ref={confirm} className="management-dialog" aria-labelledby={`${id}-leave`} onClose={() => trigger.current?.focus()}>
       <h2 id={`${id}-leave`}>{t('Leave {value}?', { value: community.name })}</h2>

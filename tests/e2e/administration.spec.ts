@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { components } from '../../apps/web/src/api/schema';
-import { changeLanguage } from './workspace-navigation';
+import { changeLanguage, communitySection, closeCommunitySettings } from './workspace-navigation';
 import { expectReadableText } from './readability';
 
 type Configuration = components['schemas']['CommunityConfiguration'];
@@ -20,12 +20,13 @@ async function setup(page: Page) {
 
 test('saved rights explain owner access and configuration restores a reviewed isolated community', async ({ page }, info) => {
   const { c, document } = await setup(page); await page.goto(`/communities/${c.id}`);
-  await page.getByRole('button', { name: 'Show access explanation', exact: true }).click();
+  await communitySection(page, 'My permissions');
   const rights = page.locator('.administration-panel').filter({ has: page.locator('.rights-result') });
   await expect(rights).toContainText('The owner has all supported permissions'); await rights.getByLabel('Explain access to', { exact: true }).selectOption(c.channels[0]!.id);
   await expect(rights.locator('.rights-decisions')).toContainText('Allowed');
+  await communitySection(page, 'Community template');
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download configuration', exact: true }).click(); expect((await download).suggestedFilename()).toBe('dosvyazi-community-v2.json');
-  await changeLanguage(page, 'ru'); await rights.scrollIntoViewIfNeeded(); await expectReadableText(rights); await page.screenshot({ path: info.outputPath('rights-ru.png') });
+  await closeCommunitySettings(page); await changeLanguage(page, 'ru'); await communitySection(page, 'Мои права'); await rights.scrollIntoViewIfNeeded(); await expectReadableText(rights); await page.screenshot({ path: info.outputPath('rights-ru.png') });
   await page.goto('/communities'); await page.getByRole('button', { name: 'Выбрать файл настроек', exact: true }).click();
   await page.getByLabel('Файл настроек (JSON, до 256 КиБ)', { exact: true }).setInputFiles({ name: 'configuration.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(document)) });
   await expect(page.getByRole('heading', { name: 'Проверьте настройки перед созданием', exact: true })).toBeVisible();
@@ -67,7 +68,7 @@ test('revoking management removes another member explanation and hidden resource
     let policy = await (await page.request.get(root + '/access')).json() as components['schemas']['AccessPolicy']; const role = crypto.randomUUID();
     policy.roles.push({ id: role, name: 'delegated', rank: 5, grants: 96 }); policy.members.push({ userId: person.id, roleIds: [role] });
     expect((await command(page, root + '/access', { clientRequestId: crypto.randomUUID(), policy }, 'PUT')).status()).toBe(200);
-    await member.goto(`/communities/${c.id}`); await member.getByRole('button', { name: 'Show access explanation', exact: true }).click();
+    await member.goto(`/communities/${c.id}`); await communitySection(member, 'My permissions');
     await member.getByLabel('Explain access for', { exact: true }).selectOption(c.ownerId);
     const ownerText = member.getByText('The owner has all supported permissions, including access to private resources.', { exact: true }); await expect(ownerText).toBeVisible();
     policy = await (await page.request.get(root + '/access')).json() as components['schemas']['AccessPolicy']; policy.roles = policy.roles.map(r => r.id === role ? { ...r, grants: 0 } : r);

@@ -1,3 +1,4 @@
+import { CommunitySettings } from '../features/communities/CommunitySettings';
 import { DirectCallNotices } from '../features/direct/DirectCallsProvider';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
@@ -110,5 +111,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       setRecovering(true);
       void session.refetch().then(result => { if (!result.error) return client.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' }); }).finally(() => setRecovering(false));
     }}>{t(recovering ? 'Checking…' : 'Restore connection')}</button></section>}<div className="main-body"><main key={location.pathname} id="main" className={voiceRoom ? 'voice-main' : channel ? 'conversation-main' : location.pathname.startsWith('/messages') ? 'direct-main' : undefined} tabIndex={-1}>{children}</main>{textChannel && current && user && membersOpen && <MemberList key={textChannel.id} community={current} channel={textChannel.id} user={user} />}</div><PersistentVoiceVideo /></div>
-  </div></SettingsProvider></WorkspaceHeaderTarget.Provider></ConnectionRecovery.Provider>;
+  </div>
+    {current && user && <CommunitySettings key={user.id + location.pathname} community={current} user={user} interrupted={interrupted || community.isError} />}
+  </SettingsProvider></WorkspaceHeaderTarget.Provider></ConnectionRecovery.Provider>;
 }

@@ -24,6 +24,8 @@ import { applyEvents, attachmentUrl, catchUp, history, mergeMessages, RecoveryRe
 import type { MessageSnapshot } from '../../api/messages';
 import { MessageActions } from './MessageActions';
 import { AttachmentDownload } from './AttachmentDownload';
+import { MessageAuthor } from './MessageAuthor';
+import { BotCommands } from './BotCommands';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { VoiceRecorder } from './VoiceRecorder';
 import { MessageExtras, MessageReactions, MessageContent, EmojiPicker } from './Completeness';
@@ -195,10 +197,11 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
       const list = event.currentTarget;
       followLatest.current = list.scrollHeight - list.scrollTop - list.clientHeight < 64;
     }}>{historyWindow.messages.map((message, index) => { const grouped = continuesGroup(historyWindow.messages[index - 1], message); return <li aria-posinset={historyWindow.startIndex + index + 1} aria-setsize={historyWindow.total} className={`message-row${grouped ? ' is-grouped' : ''}`} tabIndex={-1} key={message.id} data-message-id={message.id}>{grouped ? <span className="message-avatar-spacer" aria-hidden="true">{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span> : <MessageAvatar name={message.authorName} user={message.authorId} />}<div className="message-body">
-      <div className={`message-meta${grouped ? ' sr-only' : ''}`}><Link to={`/profiles/${message.authorId}`} tabIndex={grouped ? -1 : undefined}><strong>{message.authorName}</strong></Link><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div>
+      <div className={`message-meta${grouped ? ' sr-only' : ''}`}><MessageAuthor message={message} grouped={grouped} /><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div>
       {canSend && <div className="message-hover-tools"><button type="button" className="icon-button message-quick-reply" aria-label={t('Reply')} title={t('Reply')} disabled={send.isPending} onClick={() => { setReply({ id: message.id, authorName: message.authorName }); document.getElementById('message-content')?.focus(); }}><Reply size={18} aria-hidden="true" /></button></div>}
       {message.replyToId && <ReplyReference scope={scope} message={message.replyToId} />}<MentionLabels user={user.id} users={message.mentionUserIds} />
       <MessageContent content={message.content} community={community} user={user.id} />
+      {message.card && message.authorKind === 'bot' && !message.deleted && <BotCommands key={message.version} user={user.id} community={community} channel={channel} draft="" source={message} clear={() => {}} focusComposer={() => document.getElementById('message-content')?.focus()} />}
       {message.attachment?.kind === 'Voice' && <VoiceMessagePlayer url={attachmentUrl(community, channel, message.attachment.id)} duration={Number(message.attachment.durationMs)} />}
       {message.attachment && <AttachmentDownload attachment={message.attachment} community={community} channel={channel} />}
       {message.updatedAt && <small>{t("Edited")}</small>}
@@ -207,6 +210,8 @@ export function MessageTimeline({ community, channel, user, canSend = true, canM
       <MessageActions message={message} community={community} channel={channel} canEdit={canSend && message.authorId === user.id} canDelete={(canSend && message.authorId === user.id) || canManageMessages} refresh={async () => { await client.invalidateQueries({ queryKey: key }); }} navigation={<>{threads && <ThreadActions user={user.id} community={community} parent={channel} root={message.id} existing={!branches.isError ? branches.data?.threads.find(branch => branch.rootMessageId === message.id) : undefined} canCreate={canSend && !branches.isPending && !branches.isError} />}<BookmarkButton scope={scope} message={message.id} /></>} />
     </div></li>; })}{(send.isPending || send.isError) && !request.current.confirmed && !feed.data?.messages.some(message => message.authorId === user.id && message.clientMessageId === request.current.id) && <li className="pending-message"><strong>{user.displayName}</strong><p>{send.variables}</p><span>{send.isPending ? t("Sending…") : t("Not confirmed. Retry with the same text.")}</span></li>}</ol>
     {!canSend && <p role="status">{t("Read only: ")}{t(sendDeniedBy ?? 'SendMessage is not granted.') }</p>}
+    {canSend && <BotCommands user={user.id} community={community} channel={channel} draft={draft} clear={() => setDraft('')}
+      focusComposer={() => document.getElementById('message-content')?.focus()} />}
     {canSend && <form className="message-composer" onSubmit={event => { event.preventDefault(); if (!recording && !imageProcessing && !send.isPending && !fileError && (draft.trim() || file || sticker)) send.mutate(draft); }}>
       <DraftReferences reply={reply} mentions={mentions} clearReply={() => setReply(null)} removeMention={id => setMentions(values => values.filter(v => v.id !== id))} disabled={send.isPending} />
       <label className="sr-only" htmlFor="message-content">{t("Message")}</label><div className="composer-input-row"><textarea aria-describedby="message-content-help" onKeyDown={sendOnEnter} onPaste={paste.onPaste} id="message-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={2} required={!file && !sticker} disabled={send.isPending} placeholder={channelName ? t('Message #{value}', { value: channelName }) : t("Write to your community…")} /><div className="composer-inline-tools">

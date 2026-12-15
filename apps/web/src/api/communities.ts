@@ -8,6 +8,10 @@ export type MemberSummary = components['schemas']['MemberSummary'];
 export type InviteSummary = components['schemas']['InviteSummary'];
 export type CreatedInvite = components['schemas']['CreatedInvite'];
 export type AccessPolicy = components['schemas']['AccessPolicy'];
+export const integrationManagerPermissions = 32 | 64;
+export const canAssignBotRole = (role: AccessPolicy['roles'][number], community: CommunityDetails) =>
+  community.role === 'Owner' ||
+  (Number(role.rank) < Number(community.rank) && (Number(role.grants) & ~Number(community.permissions)) === 0);
 export const getAccess = (id: string, signal: AbortSignal) => query<AccessPolicy>(`/${id}/access`, signal);
 export const saveAccess = (id: string, clientRequestId: string, policy: AccessPolicy) => mutateApi<components['schemas']['AccessSaved']>(`${root}/${id}/access`, 'PUT', { clientRequestId, policy });
 type CreateCommunityRequest = components['schemas']['CreateCommunityRequest'];

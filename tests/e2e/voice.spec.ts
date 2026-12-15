@@ -1,4 +1,4 @@
-import { createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted, closeSettings } from './workspace-navigation';
+import { communitySection, createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted, closeSettings } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -181,7 +181,7 @@ test('ban ends the member voice and an interrupted check can recover', async ({ 
     await member.route(/\/voice(?:\?.*)?$/, route => route.abort('connectionfailed'));
     await expect(member.getByRole('region', { name: 'Voice controls' })).toContainText('Voice access check interrupted.', { timeout: 10_000 });
     await member.unroute(/\/voice(?:\?.*)?$/);
-    await page.reload(); await communityOverview(page); await page.getByRole('button', { name: 'Ban Banned voice peer', exact: true }).click();
+    await page.reload(); await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Ban Banned voice peer', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toHaveCount(0, { timeout: 15_000 });
     await expect(member.locator('audio')).toHaveCount(0);
@@ -237,7 +237,7 @@ test('completed ban rotates current audio away from a replayed old grant', async
     await joinVoice(page);
     await expect(page.getByRole('region', { name: 'Voice controls' })).toContainText('Connected');
     await page.reload(); // Reauthorize after navigation/reload; the worker retains the lease.
-    await communityOverview(page); await page.getByRole('button', { name: 'Ban Replay peer', exact: true }).click();
+    await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Ban Replay peer', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect.poll(async () => {
       const response = await page.request.get(`/api/v1/communities/${community}/voice`);
@@ -357,7 +357,7 @@ test('kick and invitation rejoin use a fresh voice grant and output volume survi
     await closeSettings(member); await member.getByRole('button', { name: 'Undeafen', exact: true }).click();
     await audioSettings(member);
     await expect(slider).toHaveValue('25');
-    await communityOverview(page); await page.getByRole('button', { name: 'Remove Kick peer', exact: true }).click();
+    await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Remove Kick peer', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect(member.getByRole('region', { name: 'Voice controls' })).toHaveCount(0, { timeout: 20_000 });
     const old = ids[0];

@@ -54,7 +54,7 @@
 .workspace-account small { margin-top: 0; font-size: 12px; }
 .workspace-account .workspace-avatar { width: 32px; height: 32px; }
 .user-panel-audio { display: flex; gap: 0; flex-shrink: 0; }
-.user-panel-audio .icon-button, .workspace-account > .user-settings-button { width: 32px; height: 32px; min-height: 32px; flex: 0 0 32px; padding: 7px; border: 0; background: transparent; }
+.user-panel-audio .icon-button, .workspace-account > :is(.user-settings-button, .user-games-button) { width: 32px; height: 32px; min-height: 32px; flex: 0 0 32px; padding: 7px; border: 0; background: transparent; }
 .user-panel-audio .icon-button:hover, .workspace-account > .user-settings-button:hover { background: var(--dv-raised); color: var(--dv-text); }
 .user-panel-audio .icon-button.is-muted { color: var(--dv-danger); }
 
@@ -72,6 +72,7 @@
 .member-list a:hover { background: var(--dv-raised); color: var(--dv-text); }
 .member-list .workspace-avatar { width: 32px; height: 32px; }
 .member-list .member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-game { display: block; color: var(--dv-muted); overflow: hidden; text-overflow: ellipsis; font-weight: normal; }
 .member-list svg { flex-shrink: 0; color: var(--dv-accent); }
 .member-list .field-hint { margin: 8px; }
 .link-button { padding: 0; border: 0; background: none; color: var(--dv-accent); text-decoration: underline; }
@@ -106,5 +107,5 @@
 @media (pointer: coarse) {
   .workspace-links a, .workspace-links .gatherings-link, .member-list a { min-height: 44px; }
   .channel-category, .voice-channel-members li { min-height: 36px; }
-  .user-panel-audio .icon-button, .workspace-account > .user-settings-button { width: 40px; height: 40px; min-height: 40px; flex-basis: 40px; }
+  .user-panel-audio .icon-button, .workspace-account > :is(.user-settings-button, .user-games-button) { width: 40px; height: 40px; min-height: 40px; flex-basis: 40px; }
 }

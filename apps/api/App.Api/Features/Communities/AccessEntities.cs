@@ -66,6 +66,7 @@ public sealed class AuditEntry
     public Guid Id { get; set; }
     public Guid CommunityId { get; set; }
     public Guid ActorId { get; set; }
+    public Guid? BotInstallationId { get; set; }
     public string Action { get; set; } = "";
     public Guid TargetId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

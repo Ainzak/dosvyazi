@@ -12,11 +12,21 @@ namespace App.Api.Features.Messages;
 
 public sealed partial class MessageService(AppDbContext database, AttachmentStore files)
 {
-    public static MessageDto Dto(Message message) => new(message.Id.ToString(), message.ChannelId.ToString(), message.AuthorId.ToString(),
-        message.Author.DisplayName, message.ClientMessageId.ToString(), message.Sequence.ToString(CultureInfo.InvariantCulture), message.Deleted ? "" : message.Content, message.CreatedAt,
+    public static MessageDto Dto(Message message) => new(message.Id.ToString(), message.ChannelId.ToString(), message.PublicAuthorId,
+        message.AuthorName, message.ClientMessageId.ToString(), message.Sequence.ToString(CultureInfo.InvariantCulture), message.Deleted ? "" : message.Content, message.CreatedAt,
         message.Version.ToString(CultureInfo.InvariantCulture), message.UpdatedAt, message.Deleted,
         message.Deleted || message.Attachment is null ? null : new(message.Attachment.Id.ToString(), message.Attachment.Name, message.Attachment.Size, message.Attachment.Kind, message.Attachment.ContentType, message.Attachment.DurationMs, message.Attachment.StickerPackName, message.Attachment.PreviewId != null, message.Attachment.PreviewSize),
-        ReplyToId: message.Deleted ? null : message.ReplyToId?.ToString(), MentionUserIds: message.Deleted ? null : message.MentionUserIds.Select(x => x.ToString()).ToArray());
+        ReplyToId: message.Deleted ? null : message.ReplyToId?.ToString(), MentionUserIds: message.Deleted ? null : message.MentionUserIds.Select(x => x.ToString()).ToArray(),
+        AuthorKind: message.BotInstallationId.HasValue ? "bot" : "user",
+        Card: message.Deleted || message.BotCardJson == null ? null : JsonSerializer.Deserialize<App.Api.Features.Integrations.BotCard>(message.BotCardJson));
+
+    internal static void EnqueueCreated(AppDbContext db, Message message)
+    {
+        var change = new ChannelEvent { Id = Guid.NewGuid(), ChannelId = message.ChannelId, Sequence = message.Sequence, Message = message, CreatedAt = message.CreatedAt };
+        db.Messages.Add(message);
+        db.ChannelEvents.Add(change);
+        db.OutboxEntries.Add(new OutboxEntry { Id = Guid.NewGuid(), Event = change });
+    }
 
     private static MessageDto DtoFor(Message message, Guid user, EffectiveChannelAccess access) => Dto(message) with
     { Reactions = message.Reactions.Count == 0 ? null : message.Reactions.GroupBy(r => r.Emoji).OrderBy(g => g.Key).Select(g => new ReactionDto(g.Key, g.Count(), g.Any(r => r.UserId == user))).ToArray() };
@@ -71,8 +81,6 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
                 Sequence = checked(++textChannel.LastSequence), Content = request.Content, OriginalContentHash = hash, CreatedAt = now,
                 Author = await database.Users.SingleAsync(item => item.Id == user, ct), ReplyToId = request.ReplyToId, MentionUserIds = mentions };
             await MessageNavigation.ChannelAsync(database, textChannel, message, ct);
-            var change = new ChannelEvent { Id = Guid.NewGuid(), ChannelId = channel, Sequence = message.Sequence, Message = message, CreatedAt = now };
-            database.Messages.Add(message);
             if (attachment is not null)
             {
                 // Serialize quota/file creation across communities and API instances.
@@ -86,8 +94,7 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
                 await files.WriteAsync(message.Attachment.Id, attachment.Bytes, ct);
                 if (attachment.PreviewBytes is byte[] preview) { message.Attachment.PreviewId = Guid.NewGuid(); message.Attachment.PreviewSize = preview.Length; await files.WriteAsync(message.Attachment.PreviewId.Value, preview, ct); }
             }
-            database.ChannelEvents.Add(change);
-            database.OutboxEntries.Add(new OutboxEntry { Id = Guid.NewGuid(), Event = change });
+            EnqueueCreated(database, message);
             await database.SaveChangesAsync(ct);
         }
         else if ((message.OriginalContentHash ?? ContentHash(message.Content)) != hash) throw new CommunityFailure(409, "This message ID was already used with different text.");

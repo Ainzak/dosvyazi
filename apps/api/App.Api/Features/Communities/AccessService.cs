@@ -34,7 +34,7 @@ public sealed class AccessService(AppDbContext db, IOptions<VoiceOptions> voiceO
         var categoryRules = await db.CategoryRoleRules.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.CategoryId).ThenBy(r => r.RoleId).Select(r => new ResourceRule(r.CategoryId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct);
         var channelRules = await db.ChannelRoleRules.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.ChannelId).ThenBy(r => r.RoleId).Select(r => new ResourceRule(r.ChannelId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct);
         var voiceRules = await db.VoiceRoleRules.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.RoleId).Select(r => new ResourceRule(r.ChannelId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct);
-        var result = new AccessPolicy(community.PolicyVersion.ToString(CultureInfo.InvariantCulture), roles, categories, channels, members, categoryRules, channelRules, community.VoiceCategoryId, voiceRules, await db.VoiceRooms.AsNoTracking().Where(r => r.CommunityId == id).OrderBy(r => r.ChannelId != id).ThenBy(r => r.Name).Select(r => new VoiceChannelPolicy(r.ChannelId, r.Name, r.CategoryId)).ToArrayAsync(ct));
+        var result = new AccessPolicy(community.PolicyVersion.ToString(CultureInfo.InvariantCulture), roles, categories, channels, members, categoryRules, channelRules, community.VoiceCategoryId, voiceRules, await db.VoiceRooms.AsNoTracking().Where(r => r.CommunityId == id && r.TemporaryEndsAt == null).OrderBy(r => r.ChannelId != id).ThenBy(r => r.Name).Select(r => new VoiceChannelPolicy(r.ChannelId, r.Name, r.CategoryId)).ToArrayAsync(ct));
         await tx.CommitAsync(ct);
         return result;
     }
@@ -104,7 +104,7 @@ public sealed class AccessService(AppDbContext db, IOptions<VoiceOptions> voiceO
         var proposedChannels = p.Channels.Select(c => c.Id).ToArray();
         if (await db.TextChannels.AnyAsync(c => proposedChannels.Contains(c.Id) && c.ParentChannelId != null, ct))
             throw new CommunityFailure(400, "Threads inherit their parent channel permissions and cannot be configured as ordinary channels.");
-        var voiceChannels = await db.VoiceRooms.Where(r => r.CommunityId == id).ToDictionaryAsync(r => r.ChannelId, ct);
+        var voiceChannels = await db.VoiceRooms.Where(r => r.CommunityId == id && r.TemporaryEndsAt == null).ToDictionaryAsync(r => r.ChannelId, ct);
         var proposedVoice = VoiceChannels(id, p);
         if (voiceChannels.Keys.Except(proposedVoice.Select(c => c.Id)).Any()) throw new CommunityFailure(409, "Retain existing voice channels. Reload access before saving.");
         var voiceIds = proposedVoice.Select(c => c.Id).ToArray();
@@ -205,7 +205,7 @@ public sealed class AccessService(AppDbContext db, IOptions<VoiceOptions> voiceO
             if (policy.Channels.Any(c => c.Id == channel.Id && (c.CategoryId != channel.CategoryId || c.Name != channel.Name)) ||
                 Changed(beforeChannel, policy.ChannelRules).Any(r => r.ResourceId == channel.Id) || (channel.CategoryId is Guid category && changedCategories.Contains(category)))
                 if (!(await ChannelAccess.ResolveAsync(db, community.Id, channel, user, ct)).Has(ChannelAccess.ManageChannels)) throw new CommunityFailure(403, "ManageChannels is denied for an affected channel.");
-        foreach (var room in await db.VoiceRooms.Where(r => r.CommunityId == community.Id).ToArrayAsync(ct))
+        foreach (var room in await db.VoiceRooms.Where(r => r.CommunityId == community.Id && r.TemporaryEndsAt == null).ToArrayAsync(ct))
             if (VoiceChannels(community.Id, policy).Any(c => c.Id == room.ChannelId && c.CategoryId != room.CategoryId) ||
                 Changed(beforeVoice, policy.VoiceRules ?? []).Any(r => r.ResourceId == room.ChannelId) || (room.CategoryId is Guid cat && changedCategories.Contains(cat)))
                 if (!(await ChannelAccess.VoiceAsync(db, community.Id, room.ChannelId, user, ct)).Has(ChannelAccess.ManageChannels)) throw new CommunityFailure(403, "ManageChannels is denied for an affected voice channel.");

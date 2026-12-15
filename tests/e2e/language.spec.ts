@@ -1,4 +1,4 @@
-import { changeLanguage, communityOverview, workspaceLink } from './workspace-navigation';
+import { changeLanguage, communitySection, workspaceLink } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 
 test('language is visible, saved and preserves user input and permission option values', async ({ page }, info) => {
@@ -15,7 +15,7 @@ test('language is visible, saved and preserves user input and permission option 
   await page.getByLabel('Название сообщества', { exact: true }).fill('Community name stays unchanged');
   await page.getByRole('button', { name: 'Создать сообщество', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Community name stays unchanged', exact: true })).toBeVisible();
-  await communityOverview(page); await page.getByRole('button', { name: 'Управлять доступом', exact: true }).click();
+  await communitySection(page, 'Каналы и категории');
   const rule = page.getByLabel('Правило Отправлять сообщения', { exact: true });
   await rule.selectOption('Deny');
   await expect(rule).toHaveValue('Deny');
@@ -23,8 +23,8 @@ test('language is visible, saved and preserves user input and permission option 
   await page.getByRole('button', { name: 'Сохранить доступ', exact: true }).click();
   const payload: { policy: { channelRules: { deny: number }[] } } = (await saved).postDataJSON();
   expect(payload.policy.channelRules.some(value => (value.deny & 2) !== 0)).toBe(true);
-  await expect(page.getByRole('button', { name: 'Сохранить доступ', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Закрыть настройки доступа', exact: true }).click();
+  await expect(page.locator('.access-actions')).toHaveCount(0);
+  await page.locator('.community-settings .settings-close button').click();
   await workspaceLink(page, 'general');
   await page.getByLabel('Сообщение', { exact: true }).fill('Owner and Community content stays English');
   await page.getByRole('button', { name: 'Отправить сообщение', exact: true }).click();

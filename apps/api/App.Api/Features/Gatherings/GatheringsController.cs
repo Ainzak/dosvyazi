@@ -15,6 +15,10 @@ public sealed class GatheringsController(GatheringService gatherings, AppDbConte
     private Guid UserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private async Task<ActionResult<T>> Execute<T>(Func<Task<T>> action)
     { try { return Ok(await action()); } catch (CommunityFailure e) { return Problem(statusCode: e.Status, title: e.Message); } }
+    [HttpPost("{id:guid}/room"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<GatheringDto>> Room(Guid community, Guid id, GatheringRoomRequest request,
+        [FromServices] Microsoft.Extensions.Options.IOptions<App.Api.Features.Voice.VoiceOptions> voice, CancellationToken ct) =>
+        Execute(() => gatherings.Room(community, id, UserId, request, voice.Value.AdmissionRequired, ct));
     [HttpGet] public Task<ActionResult<GatheringList>> List(Guid community, [FromQuery] int offset, CancellationToken ct) => Execute(() => gatherings.List(community, UserId, offset, ct));
     [HttpGet("candidates")] public Task<ActionResult<GatheringCandidates>> Candidates(Guid community, [FromQuery] int offset, CancellationToken ct) => Execute(() => gatherings.Candidates(community, UserId, offset, ct));
     [HttpGet("notices")] public Task<ActionResult<GatheringNotices>> Notices(Guid community, [FromQuery] int offset, CancellationToken ct) => Execute(() => gatherings.Notices(community, UserId, offset, ct));

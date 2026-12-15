@@ -20,6 +20,7 @@ import type { VoiceState } from '../../api/voice';
 import { ApiError } from '../../api/http';
 
 export type VoiceSnapshot = {
+  closingAt?: string | null;
   call: string | null; conversation: string | null; community: string | null; channel: string | null; identity: string | null; name: string; status: string; error: string | null;
   muted: boolean; deafened: boolean; joinMuted: boolean; joinDeafened: boolean; input: string; output: string; canSpeak: boolean;
   devices: MediaDeviceInfo[]; participants: VoiceState['participants']; speakers: string[]; changingAudio: boolean;
@@ -75,7 +76,7 @@ function enhancedFailure(error: unknown) {
     ? microphoneFailure(error) : 'Enhanced noise processing failed. Your microphone is muted. Enable it to retry or turn enhanced processing off.';
 }
 const microphoneIsLive = (track: LocalAudioTrack) => track.mediaStreamTrack.readyState === 'live';
-const initial = (): VoiceSnapshot => ({ call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
+const initial = (): VoiceSnapshot => ({ closingAt: null, call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
   muted: true, deafened: false, ...savedJoin(), inputGain: savedInputGain('default'), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(), voiceSounds: savedVoiceSounds(),
   noiseSuppression: savedNoiseSuppression(), noiseSuppressionSupported: navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression === true,
   noiseSuppressionApplied: null, changingNoiseSuppression: false, noiseSuppressionError: null,
@@ -275,7 +276,7 @@ export class VoiceClient {
     else this.sounds.close();
   }
 
-  private playVoiceSound(sound: 'join' | 'leave' | 'mute' | 'unmute', otherParticipant = false) {
+  private playVoiceSound(sound: 'closing' | 'join' | 'leave' | 'mute' | 'unmute', otherParticipant = false) {
     if (this.value.voiceSounds && !this.value.deafened) void this.sounds.play(sound, this.value.output, this.value.volume, otherParticipant);
   }
 
@@ -429,7 +430,9 @@ export class VoiceClient {
       const state = await (call ? callState(call) : getVoice(community, undefined, this.lease, this.value.channel ?? community));
       if (epoch !== this.epoch) return;
       if (state.disconnectedByModerator) { this.moderated(); return; }
-      this.update({ participants: state.participants });
+      const closingAt = !call && 'closingAt' in state && typeof state.closingAt === 'string' ? state.closingAt : null;
+      if (closingAt && closingAt !== this.value.closingAt) this.playVoiceSound('closing');
+      this.update({ participants: state.participants, closingAt });
       if (!state.canConnect) { this.disconnect(); this.update({ ...initial(), error: call ? 'Call ended.' : 'Voice access was revoked.' }); this.lease = undefined; return; }
       if (!state.canSpeak && !this.value.muted) await this.microphone(true);
       if (epoch !== this.epoch) return;

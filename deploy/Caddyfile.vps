@@ -5,6 +5,9 @@
             fields {
                 request>uri query {
                     replace access_token REDACTED
+                    replace code REDACTED
+                    replace state REDACTED
+                    replace code_challenge REDACTED
                 }
             }
         }
@@ -26,7 +29,7 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 	}
-	@api path /api/* /health/* /hubs/*
+	@api path /api/* /health/* /hubs/* /mcp /oauth/mcp/* /.well-known/oauth-authorization-server /.well-known/openid-configuration /.well-known/oauth-protected-resource/mcp
 	handle @api {
 		reverse_proxy 127.0.0.1:5080
 	}

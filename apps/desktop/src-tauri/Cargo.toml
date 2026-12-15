@@ -8,11 +8,12 @@ publish = false
 tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]
+serde_json = "=1.0.154"
 tauri = { version = "=2.12.5", features = [] }
 serde = { version = "=1.0.229", features = ["derive"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_RemoteDesktop"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

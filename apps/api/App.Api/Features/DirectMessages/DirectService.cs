@@ -10,10 +10,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using App.Api.Features.Navigation;
+using App.Api.Features.Games;
 
 namespace App.Api.Features.DirectMessages;
 
-public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptions<IdentityOptions> identity)
+public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptions<IdentityOptions> identity, GameActivityNotifier games)
 {
     private static CommunityFailure Missing() => new(404, "Conversation is unavailable.");
     private static string Hash(object value) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
@@ -188,7 +189,14 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
             else if (!request.Blocked && block is not null) db.UserBlocks.Remove(block);
             db.DirectCommands.Add(new() { UserId = user, ClientRequestId = request.ClientRequestId, ConversationId = id, Hash = hash }); Event(conversation, "contact.changed", null); await db.SaveChangesAsync(ct);
         }
-        var result = await Dto(conversation, user, ct); await tx.CommitAsync(ct); return result;
+        var result = await Dto(conversation, user, ct);
+        await tx.CommitAsync(ct);
+        if (receipt is null)
+        {
+            await games.Changed(user, other);
+            await games.Changed(other, user);
+        }
+        return result;
     }
     public async Task<DirectMessageDto> ChangeAsync(Guid id, Guid messageId, Guid requestId, string version, string? content, ClaimsPrincipal principal, CancellationToken ct)
     {

@@ -1,4 +1,4 @@
-import { createInvitation, changeLanguage, channelSearch, communityOverview, workspaceLink } from './workspace-navigation';
+import { communitySection, closeCommunitySettings, createInvitation, changeLanguage, channelSearch, communityOverview, workspaceLink } from './workspace-navigation';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 async function register(page: Page, name: string) {
@@ -50,7 +50,7 @@ test('M5 reactions, search and explicit read state survive live updates and relo
     await changeLanguage(member, 'ru'); await channelSearch(member); await expect(member.getByLabel('Поиск в этом канале', { exact: true })).toBeVisible();
     await channelSearch(member); await member.getByLabel('Поиск в этом канале', { exact: true }).fill('banana'); await member.getByRole('button', { name: 'Найти', exact: true }).click();
     await expect(member.locator('.search-results')).toContainText('Hello banana');
-    await communityOverview(page); await page.getByRole('button', { name: 'Ban Complete member', exact: true }).click();
+    await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Ban Complete member', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect(member.locator('.search-results')).toHaveCount(0, { timeout: 20_000 });
     await expect(member.getByRole('list', { name: 'Сообщения', exact: true })).toHaveCount(0);
@@ -58,11 +58,11 @@ test('M5 reactions, search and explicit read state survive live updates and relo
 });
 test('M5 custom emoji upload, insertion, reaction and removal use private images', async ({ page }, info) => {
   await register(page, 'Emoji owner'); await community(page);
-  await communityOverview(page); await page.locator('.emoji-management > summary').click();
+  await communitySection(page, 'Custom emoji');
   await page.getByLabel('Emoji name', { exact: true }).fill('tiny');
   await page.getByLabel('Emoji PNG', { exact: true }).setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQ2sAAAAASUVORK5CYII=', 'base64') });
-  await communityOverview(page); await page.getByRole('button', { name: 'Upload emoji', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Remove emoji tiny', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Upload emoji', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove emoji tiny', exact: true })).toBeVisible(); await closeCommunitySettings(page);
   await workspaceLink(page, 'general'); await page.getByRole('button', { name: 'Insert emoji', exact: true }).click(); await expect(page.getByRole('button', { name: 'Insert emoji tiny', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Insert emoji tiny', exact: true }).click(); await expect(page.getByLabel('Message', { exact: true })).toHaveValue(':tiny:');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
@@ -72,7 +72,7 @@ test('M5 custom emoji upload, insertion, reaction and removal use private images
   await rows.getByRole('button', { name: 'Add reaction', exact: true }).click();
   await rows.getByRole('button', { name: 'Choose reaction tiny', exact: true }).click(); await expect(rows.getByRole('button', { name: 'Reaction tiny', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: info.outputPath('m5-emoji.png'), fullPage: true });
-  await communityOverview(page); await page.locator('.emoji-management > summary').click(); await page.getByRole('button', { name: 'Remove emoji tiny', exact: true }).click(); await workspaceLink(page, 'general');
+  await communitySection(page, 'Custom emoji'); await page.getByRole('button', { name: 'Remove emoji tiny', exact: true }).click(); await closeCommunitySettings(page); await workspaceLink(page, 'general');
   await expect(rows.getByRole('button', { name: 'Reaction Removed emoji', exact: true })).toBeVisible();
   await rows.getByRole('button', { name: 'Reaction Removed emoji', exact: true }).click(); await expect(rows.getByRole('button', { name: 'Reaction Removed emoji', exact: true })).toHaveCount(0);
 });

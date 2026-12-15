@@ -1,4 +1,4 @@
-import { communityOverview, confirmPendingAction, workspaceLink, closeWorkspaceNavigation, communityMenu } from './workspace-navigation';
+import { closeCommunitySettings, communitySection, communityOverview, confirmPendingAction, workspaceLink, closeWorkspaceNavigation, communityMenu } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 
@@ -86,8 +86,9 @@ test('ban clears a cached channel, lifting requires rejoin, leave and revocation
     await expect(member.getByRole('heading', { name: '#general' })).toBeVisible();
     const channelUrl = member.url();
     await page.reload();
-    await communityOverview(page); await page.getByRole('button', { name: 'Ban Invited member', exact: true }).click();
+    await communitySection(page, 'Members'); await page.getByRole('button', { name: 'Ban Invited member', exact: true }).click();
     await confirmPendingAction(page);
+    await page.getByLabel('Member status').selectOption('Banned');
     await expect(page.getByRole('button', { name: 'Lift ban for Invited member' })).toBeVisible();
     // No reload: the periodic query must revoke the rendered/cached private workspace.
     await expect(member.getByRole('heading', { name: 'Community unavailable.' })).toBeVisible({ timeout: 20_000 });
@@ -99,11 +100,12 @@ test('ban clears a cached channel, lifting requires rejoin, leave and revocation
     await expect(member.getByRole('alert')).toContainText('You are banned from this community.');
     await page.getByRole('button', { name: 'Lift ban for Invited member' }).click();
     await confirmPendingAction(page);
-    await expect(page.getByRole('button', { name: 'Ban Invited member', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lift ban for Invited member' })).toHaveCount(0);
+    await closeCommunitySettings(page);
     await member.goto(channelUrl);
     await expect(member.getByRole('heading', { name: 'Community unavailable.' })).toBeVisible();
     await join(member, code);
-    await member.getByRole('button', { name: 'Leave community' }).click();
+    await communityMenu(member); await member.getByRole('button', { name: 'Leave community' }).click(); await member.getByRole('dialog', { name: 'Leave Weekend crew?' }).getByRole('button', { name: 'Leave community' }).click();
     await expect(member.getByRole('heading', { name: 'No communities yet.' })).toBeVisible();
     await member.goto(channelUrl);
     await expect(member.getByRole('heading', { name: 'Community unavailable.' })).toBeVisible();

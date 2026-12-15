@@ -1,4 +1,5 @@
 const notes = {
+  closing: [840, 620, 420],
   join: [480, 720],
   leave: [720, 480],
   unmute: [640, 840],

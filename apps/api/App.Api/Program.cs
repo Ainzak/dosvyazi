@@ -6,6 +6,8 @@ using App.Api.Features.Messages;
 using App.Api.Features.Voice;
 using App.Api.Features.Gatherings;
 using App.Api.Features.DirectMessages;
+using App.Api.Features.Integrations;
+using App.Api.Features.Games;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -37,10 +39,22 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.AddControllers(options => options.Filters.Add<CsrfFilter>());
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+{
+    if (context.JsonTypeInfo.Type == typeof(Dictionary<string, System.Text.Json.JsonElement>))
+        schema.AdditionalProperties = new Microsoft.OpenApi.OpenApiSchema
+        {
+            Type = Microsoft.OpenApi.JsonSchemaType.String | Microsoft.OpenApi.JsonSchemaType.Boolean | Microsoft.OpenApi.JsonSchemaType.Number,
+        };
+    return Task.CompletedTask;
+}));
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Dosvyazi"),
-        postgres => postgres.SetPostgresVersion(18, 0)));
+{
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Dosvyazi"), postgres => postgres.SetPostgresVersion(18, 0));
+    options.UseOpenIddict();
+});
+var remoteMcp = new RemoteMcpOptions(builder.Configuration, builder.Environment);
+builder.Services.AddRemoteMcp(remoteMcp);
 builder.Services.AddHealthChecks()
     .AddCheck<PostgresHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
@@ -65,6 +79,13 @@ builder.Services.AddScoped<AdministrationService>();
 builder.Services.AddScoped<App.Api.Features.Threads.ThreadService>();
 builder.Services.AddScoped<App.Api.Features.Forums.ForumService>();
 builder.Services.AddScoped<MessageService>();
+builder.Services.AddScoped<App.Api.Features.Integrations.BotService>();
+builder.Services.AddScoped<App.Api.Features.Integrations.ChangePlanService>();
+builder.Services.AddScoped<App.Api.Features.Integrations.BotCommandService>();
+builder.Services.AddScoped<App.Api.Features.Integrations.BotApplicationService>();
+builder.Services.AddSingleton<App.Api.Features.Integrations.BotRuntimeTokens>();
+builder.Services.AddSingleton<App.Api.Features.Integrations.IntegrationAvailability>();
+builder.Services.AddHostedService<IntegrationCleanup>();
 builder.Services.AddScoped<App.Api.Features.Navigation.NavigationService>();
 builder.Services.AddScoped<DirectService>();
 builder.Services.AddScoped<DirectCallService>();
@@ -100,6 +121,12 @@ builder.Services.AddScoped<EventPublisher>();
 builder.Services.AddSingleton<MessageConnections>();
 builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
+builder.Services.AddSingleton<GameWatches>();
+builder.Services.AddScoped<GameActivityNotifier>();
+builder.Services.AddHostedService<GameActivityExpiry>();
+builder.Services.AddSingleton<IgdbCatalog>();
+builder.Services.AddHttpClient("game-catalog", http => http.Timeout = TimeSpan.FromSeconds(2))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<SessionCookieEvents>();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddCookie(IdentityConstants.ApplicationScheme, options =>
@@ -112,8 +139,15 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
         options.SlidingExpiration = false;
         options.EventsType = typeof(SessionCookieEvents);
-    });
-builder.Services.AddAuthorization();
+    }).AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, App.Api.Features.Integrations.BotAuthentication>(
+        App.Api.Features.Integrations.BotAuthentication.SchemeName, _ => { });
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("bot-installation", policy => policy.AddAuthenticationSchemes(App.Api.Features.Integrations.BotAuthentication.SchemeName)
+        .RequireClaim("bot_credential_kind", "installation"));
+    options.AddPolicy("bot-application", policy => policy.AddAuthenticationSchemes(App.Api.Features.Integrations.BotAuthentication.SchemeName)
+        .RequireClaim("bot_credential_kind", "application"));
+});
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -179,6 +213,14 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--import-games", StringComparer.Ordinal))
+{
+    using var scope = app.Services.CreateScope();
+    var directory = app.Configuration["GameCatalog:Directory"] ?? throw new InvalidOperationException("Set GameCatalog:Directory first.");
+    await GameCatalogImport.Run(scope.ServiceProvider.GetRequiredService<AppDbContext>(), directory, CancellationToken.None);
+    return;
+}
+
 // Temporary recovery without email delivery. Only an operator with host/database/key
 // access can issue a production link. Never expose this preview on a public endpoint.
 var recoveryIndex = Array.IndexOf(args, "--create-password-reset-link");
@@ -205,19 +247,33 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 app.UseRouting();
+app.UseMiddleware<IntegrationMetrics>();
 app.UseMiddleware<SameOriginMiddleware>();
+if (remoteMcp.Enabled) app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/mcp"))
+        context.Response.OnStarting(() =>
+        {
+            if (context.Response.StatusCode == 401)
+                context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{new Uri(remoteMcp.Origin, RemoteMcpOptions.MetadataPath)}\"";
+            return Task.CompletedTask;
+        });
+    await next(context);
+});
 app.UseAuthentication();
-app.UseRateLimiter();
 app.UseAuthorization();
+app.UseRateLimiter();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.MapControllers();
+await app.MapRemoteMcpAsync(remoteMcp);
 app.MapHub<MessagesHub>("/hubs/messages", options => options.CloseOnAuthenticationExpiration = true);
 app.MapHub<DirectHub>("/hubs/direct-messages", options => options.CloseOnAuthenticationExpiration = true);
 app.MapHub<GatheringsHub>("/hubs/gatherings", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<GameActivityHub>("/hubs/game-activity", options => options.CloseOnAuthenticationExpiration = true);
 app.Run();
 
 // Integration tests exercise the real host/pipeline.

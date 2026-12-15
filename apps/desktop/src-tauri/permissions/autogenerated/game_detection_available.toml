@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-game-detection-available"
+description = "Enables the game_detection_available command without any pre-configured scope."
+commands.allow = ["game_detection_available"]
+
+[[permission]]
+identifier = "deny-game-detection-available"
+description = "Denies the game_detection_available command without any pre-configured scope."
+commands.deny = ["game_detection_available"]

@@ -1,0 +1,110 @@
+.community-settings .community-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 200px);
+  margin: 0 0 24px auto;
+  padding-inline: 10px;
+  overflow-wrap: anywhere;
+}
+.community-settings .community-content, .community-settings .about-panel, .community-settings .access-panel {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.community-settings .community-content:empty { display: none; }
+.community-settings .settings-page { padding-bottom: 32px; }
+.community-settings .settings-page :is(.primary-button, .secondary-button) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  min-height: 40px;
+  padding: 8px 14px;
+}
+.community-settings :is(.role-toolbar, .role-tabs, .access-add) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.community-settings .role-toolbar input, .community-settings .access-add input { flex: 1 1 160px; }
+.community-settings input:not([type=checkbox],[type=radio]), .community-settings select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--dv-line);
+  border-radius: 8px;
+  background: var(--dv-ink);
+  color: var(--dv-text);
+  font: inherit;
+}
+.community-settings .community-shortcuts { margin-top: 20px; }
+.community-settings :is(.community-shortcuts,.role-list) button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--dv-line);
+  background: transparent;
+  color: var(--dv-text);
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.community-settings .role-list button::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dv-accent);
+}
+.community-settings .role-list span:first-child { flex: 1; }
+.community-settings .role-list small { display: block; color: var(--dv-muted); font-weight: 400; margin-top: 4px; }
+.community-settings .role-tabs button, .community-settings .about-link {
+  border: 0;
+  border-radius: 6px;
+  padding: 10px;
+  color: var(--dv-accent);
+  background: transparent;
+  font: inherit;
+  justify-self: start;
+}
+.community-settings :is(.community-shortcuts,.role-list,.role-tabs) button:hover,
+.community-settings .role-tabs button[aria-pressed=true] { background: var(--dv-raised); }
+.community-settings .access-editor { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.community-settings .access-editor summary { cursor: pointer; }
+.community-settings .access-create-resources { margin-top: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); }
+.community-settings .access-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--dv-sidebar);
+  border: 1px solid var(--dv-line);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 4px 16px #0003;
+}
+.community-settings .access-actions span { margin-right: auto; font-size: 14px; }
+.community-settings .management-list li { flex-wrap: wrap; gap: 12px; }
+.community-settings .invite-dialog form { display: grid; gap: 10px; max-width: 360px; }
+.community-settings .invite-dialog { max-width: 100%; }
+.community-settings .settings-account { overflow-wrap: anywhere; }
+.community-settings .settings-notice { color: var(--dv-text); border: 0; }
+@media (max-width: 760px) {
+  .community-settings .community-identity { width: 100%; }
+  .community-settings .settings-page { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .community-settings .settings-page button { min-height: 44px; }
+  .community-settings .access-actions { bottom: env(safe-area-inset-bottom); }
+  .community-settings .access-actions span { flex-basis: 100%; }
+  .community-settings .settings-back { margin-right: 48px; }
+}
