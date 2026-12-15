@@ -105,12 +105,25 @@ test('private bot posts once, is visible to another member and loses access when
     expect((await retry.json() as { id: string }).id).toBe(message.id);
     expect((await send(general, 'Different text')).status()).toBe(409);
     await expect(member.getByText('Game night starts at seven.', { exact: true })).toHaveCount(1);
-    await expect(member.getByText('Schedule bot', { exact: true })).toBeVisible();
-    await expect(member.getByText('Bot', { exact: true })).toBeVisible();
+    await expect(member.locator('.bot-message-author summary').getByText('Schedule bot', { exact: true })).toBeVisible();
+    await expect(member.locator('.bot-message-author summary').getByText('Bot', { exact: true })).toBeVisible();
 
+    await page.getByText('Incoming webhook', { exact: true }).click();
+    await page.getByRole('button', { name: 'Create webhook key' }).click();
+    const hook = page.getByLabel('Webhook key', { exact: true });
+    await expect(hook).toBeVisible();
+    const webhook = { Authorization: 'Bearer ' + await hook.inputValue(), 'Idempotency-Key': crypto.randomUUID() };
+    const notify = (content = 'Build completed') => page.request.post(origin + '/webhooks', { headers: webhook, data: { content } });
+    expect((await notify()).status()).toBe(204);
+    expect((await notify()).status()).toBe(204);
+    expect((await notify('Different build')).status()).toBe(409);
+    await expect(member.getByText('Build completed', { exact: true })).toHaveCount(1);
+    expect((await page.request.get(origin + '/community/structure', { headers: webhook })).status()).toBe(401);
+    expect((await page.request.post(origin + '/webhooks', { headers, data: { content: 'Wrong token' } })).status()).toBe(401);
     await page.getByRole('button', { name: 'Replace bot key' }).click();
     await expect(tokenInput).toBeVisible();
     const replacement = await tokenInput.inputValue();
+    expect((await notify()).status()).toBe(401);
     expect(replacement !== credential).toBe(true);
     expect((await send(general, 'Revoked key')).status()).toBe(401);
     await page.getByRole('button', { name: 'Disable bot', exact: true }).click();
@@ -118,7 +131,7 @@ test('private bot posts once, is visible to another member and loses access when
     expect((await page.request.get(`${origin}/community/structure`, { headers: { Authorization: `Bearer ${replacement}` } })).status()).toBe(401);
     await member.reload();
     await expect(member.getByText('Game night starts at seven.', { exact: true })).toBeVisible();
-    await expect(member.getByText('Schedule bot', { exact: true })).toBeVisible();
+    await expect(member.locator('.message-row').filter({ hasText: 'Game night starts at seven.' }).locator('.bot-message-author summary').getByText('Schedule bot', { exact: true })).toBeVisible();
   } finally {
     await peer.close();
   }
@@ -254,6 +267,23 @@ test('slash commands return a private reply and lose delivery after channel acce
   expect(events.items).toHaveLength(1);
   const event = events.items[0]!;
   expect(event.arguments.day).toBe('Friday');
+  const streamUrl = new URL(api + '/events/stream', page.url());
+  const openStream = (cursor?: string) => fetch(streamUrl, {
+    headers: cursor ? { ...headers, 'Last-Event-ID': cursor } : headers, signal: AbortSignal.timeout(10000),
+  });
+  const stream = await openStream();
+  expect(stream.status).toBe(200);
+  const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let frame = '';
+  while (!frame.includes('\n\n')) frame += (await reader.read()).value;
+  expect(frame).toContain('id: ' + event.id);
+  expect(frame).toContain('"day":"Friday"');
+  expect((await openStream()).status).toBe(409);
+  await reader.cancel();
+  await expect.poll(async () => (await openStream(crypto.randomUUID())).status).toBe(410);
+  const resumed = await openStream(events.nextCursor);
+  const resumedReader = resumed.body!.pipeThrough(new TextDecoderStream()).getReader();
+  expect((await resumedReader.read()).value).toContain(': connected');
   const response = { headers, data: { content: 'Friday, 19:00.' } };
   expect((await page.request.post(`${api}/interactions/${event.id}/respond`, response)).status()).toBe(200);
   expect((await page.request.post(`${api}/interactions/${event.id}/respond`, response)).status()).toBe(200);
@@ -272,6 +302,10 @@ test('slash commands return a private reply and lose delivery after channel acce
   await form.getByRole('button', { name: 'Run bot command' }).click();
   await expect.poll(async () => (await (await page.request.get(api + '/events?after=' + events.nextCursor, { headers })).json()).items)
     .toMatchObject([{ sourceMessageId: card.id, arguments: { day: 'Saturday' } }]);
+  const next = (await resumedReader.read()).value;
+  expect(next).toContain('"day":"Saturday"');
+  expect(next).not.toContain(event.id);
+  await resumedReader.cancel();
   const edit = { headers, data: { expectedVersion: 1, content: 'Signup closed', card: null } };
   expect((await page.request.put(url + '/' + card.id, edit)).status()).toBe(200);
   expect((await page.request.put(url + '/' + card.id, edit)).status()).toBe(200);

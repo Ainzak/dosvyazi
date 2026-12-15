@@ -62,6 +62,38 @@ function BotForm({ bot, roles, channels, categories, busy, owner, save }: {
   </form>;
 }
 
+function IncomingWebhook({ path, channels, copy }: { path: string; channels: ChannelSummary[]; copy: (value: string) => Promise<void> }) {
+  const { t } = useI18n();
+  const issue = useMutation({
+    gcTime: 0,
+    mutationFn: (id: string) => mutateApi<{ token: string }>(path + '/webhooks/' + id, 'POST'),
+  });
+  const url = window.location.origin + '/api/integrations/v1/webhooks';
+  return <details onToggle={event => { if (!event.currentTarget.open) issue.reset(); }}>
+    <summary>{t('Incoming webhook')}</summary>
+    <form className="integration-form" onSubmit={event => {
+      event.preventDefault();
+      issue.mutate(String(new FormData(event.currentTarget).get('channel')));
+    }}>
+      <p>{t('A webhook can only post text to one channel. Replacing the bot key revokes all its webhooks.')}</p>
+      <label>{t('Destination channel')}<select name="channel" disabled={issue.isPending} onChange={() => issue.reset()}>
+        {channels.map(channel => <option value={channel.id} key={channel.id}>{channel.name}</option>)}
+      </select></label>
+      <button className="secondary-button" disabled={issue.isPending || !channels.length}>{t('Create webhook key')}</button>
+      {issue.error && <p role="alert">{t(issue.error.message)}</p>}
+      {issue.data && <>
+        <label>POST<input readOnly value={url} /></label>
+        <label>{t('Webhook key')}<input readOnly autoComplete="off" value={issue.data.token} /></label>
+        <pre>{'Authorization: Bearer <token>\nIdempotency-Key: <UUID>\nContent-Type: application/json\n\n{"content":"Hello!"}'}</pre>
+        <div className="integration-actions">
+          <button type="button" className="secondary-button" onClick={() => void copy(issue.data.token)}>{t('Copy webhook key')}</button>
+          <button type="button" className="secondary-button" onClick={() => issue.reset()}>{t('Hide key')}</button>
+        </div>
+      </>}
+    </form>
+  </details>;
+}
+
 export function BotIntegrations({ community: details, user }: { community: CommunityDetails; user: string }) {
   const { id: community, channels } = details;
   const owner = details.role === 'Owner';
@@ -139,6 +171,8 @@ export function BotIntegrations({ community: details, user }: { community: Commu
               {change.isSuccess && change.variables.method === 'PUT' && change.variables.suffix === `/${bot.id}` &&
                 <p role="status">{t('Bot role and permissions saved.')}</p>}
             </details>
+            {!bot.applicationId && bot.settings.sendMessages && <IncomingWebhook key={bot.expiresAt + bot.settings.channelIds.join()}
+              path={path + '/' + bot.id} copy={copy} channels={textChannels.filter(channel => bot.settings.channelIds.includes(channel.id))} />}
             {bot.settings.commandsEnabled && <BotCommandPermissions community={community} user={user} bot={bot.id} roles={policy.data!.roles}
               channels={textChannels.filter(channel => bot.settings.channelIds.includes(channel.id))} />}
             <div className="integration-actions">

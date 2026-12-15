@@ -37,6 +37,26 @@ Register a shared application's commands once with `PUT /applications/commands` 
 
 Use each installation's credential to poll `GET /events?after={cursor}` and respond with `POST /interactions/{id}/respond`. Pass `{"content":"Your result"}` to respond. Poll results can repeat. The invocation ID identifies the response, and a repeated identical response is safe. Persist `nextCursor` after handling a batch. HTTP 410 means the cursor expired and polling can resume without it. Commands return a private response unless the command definition requests a public response and the bot can post to the channel.
 
+### Live delivery
+
+Open `GET /api/integrations/v1/events/stream` with the installation's Bearer token and an SSE client that supports headers. The stream delivers the same pages as polling, including slash commands and card interactions. It never streams channel history. Each SSE data frame contains JSON with `items` and `nextCursor`. The frame ID is the page cursor. An empty page can advance it when entries are expired, answered or no longer permitted.
+
+Only one stream per installation is allowed on a server. Expect HTTP 409 for a parallel connection. Ignore comment heartbeats. Reconnect with backoff after disconnect or the five-minute stream lifetime, renewing short-lived credentials when needed. Supply `Last-Event-ID` or `?after=` with the last **processed** page cursor. The header takes precedence. A 410 means restart from the available queue. Delivery is at least once. Deduplicate by invocation ID across reconnects and polling, use that ID for idempotent downstream operations and checkpoint only after processing all items. The response window is 15 minutes. Cursors expire after 24 hours.
+
+### Incoming notifications
+
+In **Community settings → Integrations**, expand **Incoming webhook** on a private bot with permission to send messages. Select an allowed text channel and create a key. Save it as a secret. The key permits text delivery only to that channel. It expires with the bot key. Replacing the bot key revokes all webhook keys for that bot. Use a separate private bot when independent rotation is needed.
+
+```sh
+curl -X POST "$DOSVYAZI_URL/api/integrations/v1/webhooks" \
+  -H "Authorization: Bearer $WEBHOOK_TOKEN" \
+  -H "Idempotency-Key: $NOTIFICATION_UUID" \
+  -H "Content-Type: application/json" \
+  --data '{"content":"Build completed"}'
+```
+
+Use a new UUID per notification and repeat the same UUID and text for retries. Success returns HTTP 204. Reusing the UUID with different text returns HTTP 409. Never include a key in the URL. The server checks the installation and current channel permissions for every request.
+
 To port a Discord.js bot, map the command builder to the JSON definitions sent to `PUT /commands`, replace the interaction event handler with the poll loop, and replace `interaction.reply()` with the response request. A runnable Russian-named `/расписание` command is in [schedule-bot.mjs](../scripts/examples/schedule-bot.mjs). Set `DOSVYAZI_URL`, `DOSVYAZI_BOT_TOKEN`, and `DOSVYAZI_CURSOR_FILE` before running it with Node.
 
 ## Interactive channel messages

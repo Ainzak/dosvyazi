@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
@@ -27,6 +28,11 @@ public sealed class BotManagementController(BotService bots, ChangePlanService p
     [HttpPut("{id:guid}")]
     public Task<ActionResult<BotCredential>> Update(Guid community, Guid id, BotSettings settings, CancellationToken ct) =>
         Run(() => bots.UpdateAsync(community, id, UserId, "settings", settings, ct));
+
+    [HttpPost("{id:guid}/webhooks/{channel:guid}")]
+    public Task<ActionResult<WebhookCredential>> Webhook(Guid community, Guid id, Guid channel,
+        [FromServices] IDataProtectionProvider protection, CancellationToken ct) =>
+        Run(() => bots.IssueWebhookAsync(community, UserId, id, channel, protection, ct));
 
     [HttpPost("{id:guid}/rotate")]
     public Task<ActionResult<BotCredential>> Rotate(Guid community, Guid id, CancellationToken ct) =>
@@ -109,6 +115,30 @@ public sealed class BotApiController(BotService bots, ChangePlanService plans, B
     [HttpPut("commands")]
     public Task<ActionResult<BotCommandDefinition[]>> Register(BotCommandRegistration request, CancellationToken ct) =>
         Run(() => commands.RegisterAsync(Actor, request, ct));
+
+    [AllowAnonymous, HttpPost("webhooks")]
+    public async Task<IActionResult> Receive([FromHeader(Name = "Idempotency-Key")] Guid key, WebhookNotification request,
+        [FromServices] IDataProtectionProvider protection, CancellationToken ct)
+    {
+        var scope = BotService.ReadWebhook(protection, Request.Headers.Authorization);
+        if (scope is null) return Unauthorized();
+        try
+        {
+            await bots.PostAsync(new(scope.Bot, scope.Community, scope.Version), scope.Community, scope.Bot,
+                scope.Channel, key, request.Content, null, ct);
+            return NoContent();
+        }
+        catch (CommunityFailure failure) { return Problem(statusCode: failure.Status, title: failure.Message); }
+    }
+
+    [HttpGet("events/stream")]
+    public async Task<IActionResult> StreamEvents([FromQuery] Guid? after, [FromHeader(Name = "Last-Event-ID")] Guid? last,
+        [FromServices] BotStreams streams, [FromServices] IServiceScopeFactory scopes, CancellationToken ct)
+    {
+        var expiry = DateTimeOffset.FromUnixTimeSeconds(long.Parse(User.FindFirstValue("bot_exp")!, CultureInfo.InvariantCulture));
+        var status = await streams.ServeAsync(Actor, last ?? after, expiry, Response, scopes, ct);
+        return Response.HasStarted ? new EmptyResult() : StatusCode(status);
+    }
 
     [HttpGet("events")]
     public Task<ActionResult<BotEventPage>> Events([FromQuery] Guid? after, CancellationToken ct) =>

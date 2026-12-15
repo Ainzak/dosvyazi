@@ -18,7 +18,7 @@ public sealed record BotInvocation(Guid Id, string Command, string Status, DateT
 public sealed record BotEvent(Guid Id, Guid ChannelId, Guid CallerId, string Command, Dictionary<string, JsonElement> Arguments, DateTimeOffset ExpiresAt, Guid? SourceMessageId = null, long? SourceVersion = null);
 public sealed record BotEventPage(BotEvent[] Items, Guid? NextCursor);
 
-public sealed partial class BotCommandService(AppDbContext db, BotService bots, MessageService messages)
+public sealed partial class BotCommandService(AppDbContext db, BotService bots, MessageService messages, BotStreams streams)
 {
     [GeneratedRegex("^[\\p{Ll}\\p{Lo}\\p{N}_-]{1,32}$", RegexOptions.CultureInvariant)]
     private static partial Regex CommandName();
@@ -167,6 +167,7 @@ public sealed partial class BotCommandService(AppDbContext db, BotService bots, 
         db.BotInteractions.Add(row);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        streams.Notify(bot.Id);
         return Dto(row);
     }
 

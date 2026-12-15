@@ -55,12 +55,13 @@ public sealed class BotAuthentication(
         var bot = await db.BotInstallations.AsNoTracking().SingleOrDefaultAsync(b => b.Id == lease.Id, Context.RequestAborted);
         if (bot is null || bot.DisabledAt.HasValue || bot.TokenVersion != lease.Version || bot.ApplicationId is not Guid app ||
             !availability.Allows(bot.CommunityId) || !await db.BotApplications.AnyAsync(a => a.Id == app && a.TokenVersion == lease.AppVersion && a.ExpiresAt > DateTimeOffset.UtcNow, Context.RequestAborted)) return Invalid();
-        return InstallationTicket(bot, lease.AppVersion);
+        return InstallationTicket(bot, lease.AppVersion, lease.ExpiresAt);
     }
 
-    private static AuthenticateResult InstallationTicket(BotInstallation bot, int appVersion) =>
+    private static AuthenticateResult InstallationTicket(BotInstallation bot, int appVersion, DateTimeOffset? expires = null) =>
         Ticket([
             new Claim(ClaimTypes.NameIdentifier, bot.Id.ToString()),
+            new Claim("bot_exp", (expires ?? bot.ExpiresAt).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)),
             new Claim(CommunityClaim, bot.CommunityId.ToString()),
             new Claim(TokenVersionClaim, bot.TokenVersion.ToString(CultureInfo.InvariantCulture)),
             new Claim(AppVersionClaim, appVersion.ToString(CultureInfo.InvariantCulture)),

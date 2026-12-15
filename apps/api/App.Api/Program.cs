@@ -82,6 +82,7 @@ builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<App.Api.Features.Integrations.BotService>();
 builder.Services.AddScoped<App.Api.Features.Integrations.ChangePlanService>();
 builder.Services.AddScoped<App.Api.Features.Integrations.BotCommandService>();
+builder.Services.AddSingleton<App.Api.Features.Integrations.BotStreams>();
 builder.Services.AddScoped<App.Api.Features.Integrations.BotApplicationService>();
 builder.Services.AddSingleton<App.Api.Features.Integrations.BotRuntimeTokens>();
 builder.Services.AddSingleton<App.Api.Features.Integrations.IntegrationAvailability>();
