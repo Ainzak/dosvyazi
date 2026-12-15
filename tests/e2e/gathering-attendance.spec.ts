@@ -54,3 +54,70 @@ test('places reserve and manual game polling work without automatic plan changes
     const fresh = await (await page.request.get(s.path)).json() as components['schemas']['GatheringDto']; expect(fresh.revision).toBe(2); expect(fresh.invites[0]!.place).toBe('None');
   } finally { await context.close(); }
 });
+
+test('optional game matches, independent sessions, time suggestions and confirmed team assignments', async ({ page, browser }) => {
+  test.setTimeout(100000);
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()! });
+  const guest = await context.newPage();
+  try {
+    const s = await setup(page, guest);
+    const root = '/api/v1/communities/' + s.community.id + '/gatherings';
+    const list = '/communities/' + s.community.id + '/gatherings';
+    const matches = async () => (await (await page.request.get(root + '/candidates?game=chess')).json()).items[0].suggested;
+    expect(await matches()).toBe(false);
+    await guest.goto(list);
+    await guest.getByText('Games I want invitations for', { exact: true }).click();
+    await guest.getByLabel('One game per line, up to 20').fill('Chess');
+    await guest.getByRole('button', { name: 'Save invitation preferences' }).click();
+    await expect(guest.getByText('Invitation preferences saved.')).toBeVisible();
+    expect(await matches()).toBe(true);
+    await page.goto(list);
+    await page.getByRole('button', { name: 'New gathering', exact: true }).click();
+    await page.getByLabel('Game (optional)', { exact: true }).fill('Chess');
+    await expect(page.getByText('Looking to play', { exact: true })).toBeVisible();
+    await page.getByLabel('Repeat', { exact: true }).selectOption('7');
+    await page.getByLabel('Sessions including the first').fill('2');
+    await page.getByRole('checkbox', { name: /Invite Preparation guest/ }).check();
+    await page.getByRole('button', { name: 'Create gathering', exact: true }).click();
+    await expect(page.locator('.gathering-choices')).toBeVisible();
+    const rows = (await (await page.request.get(root)).json() as components['schemas']['GatheringList']).items;
+    expect(rows).toHaveLength(3);
+    const series = { plan: { ...s.plan, clientRequestId: crypto.randomUUID() }, count: 2, days: 7 };
+    const again = () => command<components['schemas']['GatheringDto']>(page, root + '/series', series);
+    expect((await again()).id).toBe((await again()).id);
+    expect((await (await page.request.get(root)).json()).items).toHaveLength(5);
+    await command(guest, root + '/invitation-games', { games: [] }, 'PUT');
+    expect(await matches()).toBe(false);
+    const positions = [{ name: 'Support', userId: s.member.id }];
+    const attempt = async (actor: Page) => {
+      const csrf = (await (await actor.request.get('/api/v1/account/csrf')).json()).requestToken;
+      return (await actor.request.put(s.path + '/lineup', { headers: { 'X-CSRF-TOKEN': csrf },
+        data: { expectedVersion: s.gathering.version, clientRequestId: crypto.randomUUID(), positions } })).status();
+    };
+    expect(await attempt(guest)).toBe(403);
+    expect(await attempt(page)).toBe(422);
+    await guest.goto(s.url);
+    await guest.getByRole('button', { name: 'Accept gathering', exact: true }).click();
+    await page.goto(s.url);
+    const choices = page.locator('.gathering-choices');
+    await expect(choices.getByRole('button', { name: 'Move to reserve' })).toBeVisible();
+    await choices.getByRole('button', { name: 'Edit team positions' }).click();
+    await choices.getByRole('button', { name: 'Add position' }).click();
+    await choices.getByLabel('Position 1', { exact: true }).fill('Support');
+    await choices.getByRole('combobox', { name: 'Player 1', exact: true }).selectOption(s.member.id);
+    await choices.getByRole('button', { name: 'Save lineup' }).click();
+    await expect(guest.locator('.gathering-team')).toContainText('Support · Preparation guest');
+    await choices.getByRole('button', { name: 'Move to reserve' }).click();
+    await expect(choices.locator('.gathering-team')).toContainText('Open position');
+    await choices.getByRole('button', { name: 'Create planning poll' }).click();
+    await choices.getByRole('combobox', { name: 'Poll type' }).selectOption('Time');
+    for (const i of [1, 2]) await choices.getByLabel('Option ' + i, { exact: true }).fill('2037-01-0' + i + 'T20:00');
+    await choices.getByRole('button', { name: 'Save planning poll' }).click();
+    const ballot = choices.locator('.gathering-poll');
+    await ballot.getByRole('checkbox').first().check();
+    await ballot.getByRole('button', { name: 'Save my vote' }).click();
+    await expect(ballot.getByText(/Suggested time:/)).toBeVisible();
+    expect((await (await page.request.get(s.path)).json()).localStart).toBe(s.plan.localStart);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await context.close(); }
+});

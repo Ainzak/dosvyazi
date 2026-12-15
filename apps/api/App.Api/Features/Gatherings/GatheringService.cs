@@ -42,7 +42,7 @@ public sealed partial class GatheringService(AppDbContext db, TimeProvider clock
             g.LocalStart, g.TimeZoneId, g.StartAt, g.Status, g.Revision, g.Version.ToString(CultureInfo.InvariantCulture), g.CoverId?.ToString(),
             await CanManage(g, user, ct), g.Status == "Scheduled" && g.Invites.Any(i => i.UserId == user && i.Active),
             g.Invites.Where(i => i.Active).OrderBy(i => i.UserId).Select(i => new GatheringInviteDto(i.UserId.ToString(), names[i.UserId], i.State, members.Contains(i.UserId), i.State == "Accepted" ? i.HasSeat ? "Confirmed" : "Reserve" : "None", g.ReadyCheckId.HasValue && i.ReadyFor == g.ReadyCheckId)).ToArray(), comments, g.Capacity, g.ReadyCheckId, g.VoiceEnabled,
-                discussion && !g.VoiceEnabled && await CanManage(g, user, ct) && ((await ChannelAccess.BaseAsync(db, g.CommunityId, user, ct)).Permissions & ChannelAccess.ManageChannels) != 0);
+                discussion && !g.VoiceEnabled && await CanManage(g, user, ct) && ((await ChannelAccess.BaseAsync(db, g.CommunityId, user, ct)).Permissions & ChannelAccess.ManageChannels) != 0, discussion ? Positions(g) : []);
     }
     public async Task<GatheringDto> Get(Guid community, Guid id, Guid user, CancellationToken ct)
     {
@@ -59,12 +59,16 @@ public sealed partial class GatheringService(AppDbContext db, TimeProvider clock
         var result = new List<GatheringDto>(); foreach (var g in items.Take(20)) result.Add(await Dto(g, user, ct, false));
         await tx.CommitAsync(ct); return new(result.ToArray(), items.Length > 20, offset + result.Count);
     }
-    public async Task<GatheringCandidates> Candidates(Guid community, Guid user, int offset, CancellationToken ct)
+    public async Task<GatheringCandidates> Candidates(Guid community, Guid user, int offset, CancellationToken ct, string? game = null)
     {
         if (offset is < 0 or > 100000) throw new CommunityFailure(422, "Use a valid list position.");
         await using var tx = await db.Database.BeginTransactionAsync(ct); await LockCommunity(community, user, ct);
+        var match = game?.Trim().ToUpperInvariant() ?? "";
+        Text(match, 80);
         var rows = await db.Memberships.Where(m => m.CommunityId == community && m.Status == "Active" && m.UserId != user)
-            .OrderBy(m => m.UserId).Skip(offset).Take(101).Select(m => new GatheringCandidate(m.UserId.ToString(), m.User.DisplayName)).ToArrayAsync(ct);
+            .Select(m => new { m.UserId, m.User.DisplayName, Suggested = match != "" && m.GatheringGames != null && m.GatheringGames.Any(title => title.ToUpper() == match) })
+            .OrderByDescending(m => m.Suggested).ThenBy(m => m.UserId).Skip(offset).Take(101)
+            .Select(m => new GatheringCandidate(m.UserId.ToString(), m.DisplayName, m.Suggested)).ToArrayAsync(ct);
         await tx.CommitAsync(ct); return new(rows.Take(100).ToArray(), rows.Length > 100, offset + Math.Min(rows.Length, 100));
     }
     private static string Hash(object request) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
@@ -123,22 +127,44 @@ public sealed partial class GatheringService(AppDbContext db, TimeProvider clock
         ResponsesJson = JsonSerializer.Serialize(g.Invites.Where(i => i.Active).Select(i => new { i.UserId, i.State })) });
     private void Changed(Gathering g, Guid actor, string kind, Guid[]? removed = null)
     {
+        ClearVacatedPositions(g, removed);
         db.GatheringEvents.Add(new() { Id = Guid.NewGuid(), GatheringId = g.Id, CommunityId = g.CommunityId, Version = g.Version, RemovedUsersJson = JsonSerializer.Serialize(removed ?? []) });
         foreach (var user in g.Invites.Where(i => i.Active).Select(i => i.UserId).Append(g.OrganizerId).Distinct())
             db.GatheringNotices.Add(new() { Id = Guid.NewGuid(), GatheringId = g.Id, UserId = user, Kind = kind, Revision = g.Revision, Version = g.Version, CreatedAt = clock.GetUtcNow() });
         CommunityAudit.Add(db, g.CommunityId, actor, "gathering." + kind, g.Id);
     }
-    public async Task<GatheringDto> Create(Guid community, Guid user, GatheringPlanRequest r, CancellationToken ct)
+    public async Task<GatheringDto> Create(Guid community, Guid user, GatheringPlanRequest r, CancellationToken ct, SeriesRequest? series = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct); await LockCommunity(community, user, ct);
-        var hash = Hash(new { create = r }); var prior = await Prior(community, user, r.ClientRequestId, hash, ct);
+        var hash = series is null ? Hash(new { create = r }) : Hash(new { series }); var prior = await Prior(community, user, r.ClientRequestId, hash, ct);
         if (prior is not null) { var existing = await Authorized(community, prior.GatheringId, user, ct); var replay = await Dto(existing, user, ct); await tx.CommitAsync(ct); return replay; }
         if (r.ExpectedVersion != "0") throw new CommunityFailure(422, "Use version zero for a new gathering.");
         var start = await ValidatePlan(community, user, r, ct); if (start <= clock.GetUtcNow()) throw new CommunityFailure(422, "Schedule a new gathering in the future.");
-        if (await db.Gatherings.CountAsync(g => g.CommunityId == community && g.Status == "Scheduled", ct) >= 100) throw new CommunityFailure(409, "This community has reached its scheduled gathering limit.");
-        var g = new Gathering { Id = Guid.NewGuid(), CommunityId = community, OrganizerId = user, CreatedAt = clock.GetUtcNow() }; Apply(g, r, start);
-        db.Gatherings.Add(g); Command(g, user, r.ClientRequestId, hash); Changed(g, user, "created"); await db.SaveChangesAsync(ct);
-        var result = await Dto(g, user, ct); await tx.CommitAsync(ct); return result;
+        var count = series?.Count ?? 1;
+        if (series is not null && (count is < 2 or > 12 || series.Days is not (1 or 7 or 14)))
+            throw new CommunityFailure(422, "Choose 2–12 sessions every day, week or two weeks.");
+        if (await db.Gatherings.CountAsync(g => g.CommunityId == community && g.Status == "Scheduled", ct) + count > 100)
+            throw new CommunityFailure(409, "This community has reached its scheduled gathering limit.");
+        var local = DateTime.ParseExact(r.LocalStart, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+        var created = clock.GetUtcNow();
+        Gathering? first = null;
+        for (var index = 0; index < count; index++)
+        {
+            // Advance wall time in the selected zone. A DST gap rejects the entire series.
+            var days = index * (series?.Days ?? 0);
+            if (local > DateTime.MaxValue.AddDays(-days)) throw new CommunityFailure(422, "Choose a valid local date, time and time zone.");
+            var next = r with { LocalStart = local.AddDays(days).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) };
+            var g = new Gathering { Id = Guid.NewGuid(), CommunityId = community, OrganizerId = user, CreatedAt = created.AddTicks(-10 * index) };
+            Apply(g, next, ResolveTime(next.LocalStart, next.TimeZoneId));
+            db.Gatherings.Add(g);
+            first ??= g;
+            Changed(g, user, "created");
+        }
+        Command(first!, user, r.ClientRequestId, hash);
+        await db.SaveChangesAsync(ct);
+        var result = await Dto(first!, user, ct);
+        await tx.CommitAsync(ct);
+        return result;
     }
     public async Task<GatheringDto> Edit(Guid community, Guid id, Guid user, GatheringPlanRequest r, CancellationToken ct)
     {

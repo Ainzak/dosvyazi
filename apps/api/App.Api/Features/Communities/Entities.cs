@@ -17,6 +17,7 @@ public sealed class Community
 
 public sealed class Membership
 {
+    public string[]? GatheringGames { get; set; }
     public Guid CommunityId { get; set; }
     public Community Community { get; set; } = null!;
     public Guid UserId { get; set; }

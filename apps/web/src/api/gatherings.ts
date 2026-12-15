@@ -12,7 +12,7 @@ export const getChoices = (community: string, id: string, signal: AbortSignal) =
 const root = (community: string) => `/api/v1/communities/${community}/gatherings`;
 export const gatheringKeys = (user: string, community: string) => ['private', user, 'community', community, 'gatherings'] as const;
 export const listGatherings = (community: string, offset: number, signal: AbortSignal) => callApi(`${root(community)}?offset=${offset}`, { signal }).then(readJson<components['schemas']['GatheringList']>);
-export const gatheringCandidates = (community: string, offset: number, signal: AbortSignal) => callApi(`${root(community)}/candidates?offset=${offset}`, { signal }).then(readJson<components['schemas']['GatheringCandidates']>);
+export const gatheringCandidates = (community: string, offset: number, signal: AbortSignal, game = '') => callApi(`${root(community)}/candidates?offset=${offset}${game ? "&game=" + encodeURIComponent(game) : ""}`, { signal }).then(readJson<components['schemas']['GatheringCandidates']>);
 export const gatheringNotices = (community: string, offset: number, signal: AbortSignal) => callApi(`${root(community)}/notices?offset=${offset}`, { signal }).then(readJson<components['schemas']['GatheringNotices']>);
 export const getGathering = (community: string, id: string, signal: AbortSignal) => callApi(`${root(community)}/${id}`, { signal }).then(readJson<Gathering>);
 export const getPreparation = (community: string, id: string, signal: AbortSignal) => callApi(`${root(community)}/${id}/preparation`, { signal }).then(readJson<Preparation>);
@@ -20,6 +20,7 @@ export const saveChecklist = (community: string, id: string, item: string, reque
 export const saveReminder = (community: string, id: string, request: ReminderCommand) => mutateApi<Preparation>(`${root(community)}/${id}/reminder`, 'PUT', request);
 export const calendarUrl = (community: string, id: string) => `${root(community)}/${id}/calendar`;
 export const gatheringRevisions = (community: string, id: string, signal: AbortSignal) => callApi(`${root(community)}/${id}/revisions`, { signal }).then(readJson<components['schemas']['GatheringRevisionDto'][]>);
+export const scheduleSeries = (community: string, series: components['schemas']['SeriesRequest']) => mutateApi<Gathering>(root(community) + '/series', 'POST', series);
 export const saveGathering = (community: string, id: string | null, plan: Plan) => mutateApi<Gathering>(`${root(community)}${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', plan);
 export const respondGathering = (community: string, id: string, response: components['schemas']['GatheringResponseRequest']) => mutateApi<Gathering>(`${root(community)}/${id}/response`, 'PUT', response);
 export const discussGathering = (community: string, id: string, comment: components['schemas']['GatheringCommentRequest']) => mutateApi<Gathering>(`${root(community)}/${id}/comments`, 'POST', comment);

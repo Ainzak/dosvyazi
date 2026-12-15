@@ -420,6 +420,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("GatheringGames")
+                        .HasColumnType("text[]");
+
                     b.Property<DateTimeOffset>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1098,6 +1101,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<string>("LineupJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("LocalStart")
                         .IsRequired()

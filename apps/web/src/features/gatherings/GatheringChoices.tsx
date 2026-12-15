@@ -1,3 +1,4 @@
+import { TeamLineup } from './GatheringPlanning';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getChoices, gatheringKeys } from '../../api/gatherings';
@@ -32,6 +33,9 @@ export function GatheringChoices({ gathering: initial, user, saved }: { gatherin
     {query.isError && <p role="alert">{t(query.error.message)}</p>}
     <p>{t('Confirmed places: {value}', { value: confirmed })} · {g.capacity === null ? t('No place limit') : t('Place limit: {value}', { value: g.capacity! })}</p>
     <p className="field-hint">{t('The organizer has one place. Reserve participants are promoted manually, never automatically.')}</p>
+    <TeamLineup gathering={g} busy={change.isPending || !!capacity || !!draft} save={async (positions, expectedVersion) => {
+      await change.mutateAsync({ path: '/lineup', body: { expectedVersion, positions }, kind: 'gathering' });
+    }} />
     {own?.state === 'Accepted' && <p role="status" className={`gathering-place-status${own.place === 'Reserve' ? ' gathering-place-reserve' : ''}`}>{t(own.place === 'Confirmed' ? 'Your place is confirmed.' : 'You are in reserve. Wait for the organizer to confirm a place.')}</p>}
     <ul className="gathering-checklist">{g.invites.filter(i => i.state === 'Accepted').map(i => <li key={i.userId}><span>{i.name} · {t(i.place === 'Confirmed' ? 'Place confirmed' : 'In reserve')}</span>
       {g.canManage && !closed && <button className="secondary-button" disabled={change.isPending || !!capacity || !!draft} onClick={() => run('/seat', { expectedVersion: g.version, userId: i.userId, confirmed: i.place !== 'Confirmed' })}>{t(i.place === 'Confirmed' ? 'Move to reserve' : 'Confirm place')}</button>}</li>)}</ul>
@@ -57,8 +61,14 @@ function PollBallot({ poll: p, gathering: g, user, root, updated }: { poll: Poll
   const { t, locale } = useI18n(); const client = useQueryClient(); const [selected, setSelected] = useState(p.myOptions); const [version, setVersion] = useState(p.voteVersion); const receipt = useRef({ key: '', id: crypto.randomUUID() });
   const vote = useMutation({ mutationFn: (options: string[]) => { const value = { expectedVersion: version, expectedRevision: p.revision, options }; const key = JSON.stringify(value); if (receipt.current.key !== key) receipt.current = { key, id: crypto.randomUUID() }; return mutateApi<Choices>(`${root}/polls/${p.id}/vote`, 'PUT', { ...value, clientRequestId: receipt.current.id }); },
     onSuccess: async data => { const own = data.polls.find(x => x.id === p.id)!; setVersion(own.voteVersion); setSelected(own.myOptions); receipt.current.key = ''; await updated(data); }, onError: () => client.invalidateQueries({ queryKey: gatheringKeys(user, g.communityId) }) });
+  const now = new Date().getTime();
+  const best = p.kind === 'Time' && !p.closed && g.status === 'Scheduled'
+    ? p.options.filter(o => o.startAt && Date.parse(o.startAt) > now && Number(o.votes) > 0)
+      .sort((a, b) => Number(b.votes) - Number(a.votes) || Date.parse(a.startAt!) - Date.parse(b.startAt!))[0] : undefined;
   const changed = version !== p.voteVersion; const closed = p.closed || g.status !== 'Scheduled';
   return <form onSubmit={e => { e.preventDefault(); if (!closed && !changed && !vote.isPending) vote.mutate(selected); }}><h4>{t(p.kind === 'Time' ? 'Time options' : 'Game options')} · {t(closed ? 'Poll closed' : 'Poll open')}</h4>
+    {best && <p className="gathering-place-status">{t('Suggested time: {value}', { value: new Date(best.startAt!).toLocaleString(locale, { timeZoneName: 'short' }) })} · {t('Votes: {value}', { value: best.votes })}</p>}
+    {p.kind === 'Time' && !closed && <p className="field-hint">{t('Select every time you can play. Ties favor the earliest future option. The organizer confirms the time.')}</p>}
     {p.options.map((o, i) => <label className="gathering-poll-option" key={o.id}><input type="checkbox" checked={selected.includes(o.id)} disabled={closed || vote.isPending || !(g.canRespond || g.organizerId === user)} onChange={e => setSelected(values => e.target.checked ? [...values, o.id] : values.filter(v => v !== o.id))} />
       <span>{i + 1}. {p.kind === 'Game' ? o.game : <>{o.localStart.replace('T', ' ')} · {o.timeZoneId}<small>{t('Your local time')}: {new Date(o.startAt!).toLocaleString(locale, { timeZoneName: 'short' })}</small></>}<small>{t('Votes: {value}', { value: o.votes })}{p.selectedOptionId === o.id && <> · {t('Applied to plan')}</>}</small></span></label>)}
     {!closed && (g.canRespond || g.organizerId === user) && <button className="secondary-button" disabled={vote.isPending || changed || vote.error instanceof ApiError && vote.error.status === 409} type="submit">{t('Save my vote')}</button>}

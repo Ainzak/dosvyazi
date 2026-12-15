@@ -3729,6 +3729,7 @@ export interface paths {
             parameters: {
                 query?: {
                     offset?: number | string;
+                    game?: string;
                 };
                 header?: never;
                 path: {
@@ -3752,6 +3753,165 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/gatherings/invitation-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InvitationGames"];
+                        "application/json": components["schemas"]["InvitationGames"];
+                        "text/json": components["schemas"]["InvitationGames"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvitationGames"];
+                    "text/json": components["schemas"]["InvitationGames"];
+                    "application/*+json": components["schemas"]["InvitationGames"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InvitationGames"];
+                        "application/json": components["schemas"]["InvitationGames"];
+                        "text/json": components["schemas"]["InvitationGames"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/gatherings/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SeriesRequest"];
+                    "text/json": components["schemas"]["SeriesRequest"];
+                    "application/*+json": components["schemas"]["SeriesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GatheringDto"];
+                        "application/json": components["schemas"]["GatheringDto"];
+                        "text/json": components["schemas"]["GatheringDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/gatherings/{id}/lineup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LineupRequest"];
+                    "text/json": components["schemas"]["LineupRequest"];
+                    "application/*+json": components["schemas"]["LineupRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GatheringDto"];
+                        "application/json": components["schemas"]["GatheringDto"];
+                        "text/json": components["schemas"]["GatheringDto"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -8036,6 +8196,8 @@ export interface components {
         GatheringCandidate: {
             id: string;
             name: string;
+            /** @default false */
+            suggested: boolean;
         };
         GatheringCandidates: {
             items: components["schemas"]["GatheringCandidate"][];
@@ -8098,6 +8260,7 @@ export interface components {
             voiceEnabled: boolean;
             /** @default false */
             canEnableVoice: boolean;
+            positions?: null | components["schemas"]["TeamPosition"][];
         };
         GatheringInviteDto: {
             userId: string;
@@ -8197,6 +8360,9 @@ export interface components {
             channelIds: string[];
             capabilities: components["schemas"]["AppCapabilities"];
         };
+        InvitationGames: {
+            games: string[];
+        };
         InviteSummary: {
             id: string;
             /** Format: int32 */
@@ -8212,6 +8378,12 @@ export interface components {
             clientRequestId: string;
         };
         JsonElement: unknown;
+        LineupRequest: {
+            /** Format: uuid */
+            clientRequestId: string;
+            expectedVersion: string;
+            positions: components["schemas"]["TeamPosition"][];
+        };
         LivenessResponse: {
             status: string;
         };
@@ -8587,6 +8759,13 @@ export interface components {
             replyToId?: null | string;
             mentionUserIds?: null | string[];
         };
+        SeriesRequest: {
+            plan: components["schemas"]["GatheringPlanRequest"];
+            /** Format: int32 */
+            days: number | string;
+            /** Format: int32 */
+            count: number | string;
+        };
         SourceDto: {
             kind: string;
             containerId: string;
@@ -8700,6 +8879,11 @@ export interface components {
         StructurePlanRequest: {
             baseRevision: string;
             operations: components["schemas"]["StructureOperation"][];
+        };
+        TeamPosition: {
+            name: string;
+            /** Format: uuid */
+            userId: null | string;
         };
         ThreadDto: {
             id: string;

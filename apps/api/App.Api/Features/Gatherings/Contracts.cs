@@ -12,9 +12,9 @@ public sealed record GatheringCommentDto(string Id, string AuthorId, string Auth
 public sealed record GatheringRevisionDto(int Revision, string PlanJson, string ResponsesJson);
 public sealed record GatheringDto(string Id, string CommunityId, string OrganizerId, string OrganizerName, string Title, string Description,
     string Game, string LocalStart, string TimeZoneId, DateTimeOffset StartAt, string Status, int Revision, string Version, string? CoverId,
-    bool CanManage, bool CanRespond, GatheringInviteDto[] Invites, GatheringCommentDto[] Comments, int? Capacity = null, Guid? ReadyCheckId = null, bool VoiceEnabled = false, bool CanEnableVoice = false);
+    bool CanManage, bool CanRespond, GatheringInviteDto[] Invites, GatheringCommentDto[] Comments, int? Capacity = null, Guid? ReadyCheckId = null, bool VoiceEnabled = false, bool CanEnableVoice = false, TeamPosition[]? Positions = null);
 public sealed record GatheringList(GatheringDto[] Items, bool HasMore, int NextOffset);
-public sealed record GatheringCandidate(string Id, string Name);
+public sealed record GatheringCandidate(string Id, string Name, bool Suggested = false);
 public sealed record GatheringCandidates(GatheringCandidate[] Items, bool HasMore, int NextOffset);
 public sealed record GatheringNoticeDto(string Id, string GatheringId, string Kind, int Revision, string Version, DateTimeOffset CreatedAt, bool Seen);
 public sealed record GatheringNotices(GatheringNoticeDto[] Items, bool HasMore, int NextOffset);

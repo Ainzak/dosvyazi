@@ -20,7 +20,23 @@ public sealed class GatheringsController(GatheringService gatherings, AppDbConte
         [FromServices] Microsoft.Extensions.Options.IOptions<App.Api.Features.Voice.VoiceOptions> voice, CancellationToken ct) =>
         Execute(() => gatherings.Room(community, id, UserId, request, voice.Value.AdmissionRequired, ct));
     [HttpGet] public Task<ActionResult<GatheringList>> List(Guid community, [FromQuery] int offset, CancellationToken ct) => Execute(() => gatherings.List(community, UserId, offset, ct));
-    [HttpGet("candidates")] public Task<ActionResult<GatheringCandidates>> Candidates(Guid community, [FromQuery] int offset, CancellationToken ct) => Execute(() => gatherings.Candidates(community, UserId, offset, ct));
+    [HttpGet("candidates")] public Task<ActionResult<GatheringCandidates>> Candidates(Guid community, [FromQuery] int offset, [FromQuery] string? game, CancellationToken ct) => Execute(() => gatherings.Candidates(community, UserId, offset, ct, game));
+
+    [HttpGet("invitation-games")]
+    public Task<ActionResult<InvitationGames>> Preferences(Guid community, CancellationToken ct) =>
+        Execute(() => gatherings.Preferences(community, UserId, null, ct));
+
+    [HttpPut("invitation-games"), EnableRateLimiting("community-commands"), RequestSizeLimit(16000)]
+    public Task<ActionResult<InvitationGames>> UpdatePreferences(Guid community, InvitationGames request, CancellationToken ct) =>
+        Execute(() => gatherings.Preferences(community, UserId, request, ct));
+
+    [HttpPost("series"), EnableRateLimiting("community-commands"), RequestSizeLimit(32000)]
+    public Task<ActionResult<GatheringDto>> Series(Guid community, SeriesRequest request, CancellationToken ct) =>
+        Execute(() => gatherings.Create(community, UserId, request.Plan, ct, request));
+
+    [HttpPut("{id:guid}/lineup"), EnableRateLimiting("community-commands"), RequestSizeLimit(24000)]
+    public Task<ActionResult<GatheringDto>> Lineup(Guid community, Guid id, LineupRequest request, CancellationToken ct) =>
+        Execute(() => gatherings.Lineup(community, id, UserId, request, ct));
     [HttpGet("notices")] public Task<ActionResult<GatheringNotices>> Notices(Guid community, [FromQuery] int offset, CancellationToken ct) => Execute(() => gatherings.Notices(community, UserId, offset, ct));
     [HttpPost("notices/{id:guid}/seen"), EnableRateLimiting("community-commands")]
     public async Task<IActionResult> Seen(Guid community, Guid id, CancellationToken ct)

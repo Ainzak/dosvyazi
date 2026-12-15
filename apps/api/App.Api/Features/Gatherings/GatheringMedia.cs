@@ -54,6 +54,8 @@ public sealed partial class GatheringService
     // Called by membership writers under the same community lock/transaction.
     public async Task RevokeMember(Guid community, Guid user, CancellationToken ct)
     {
+        var member = await db.Memberships.SingleOrDefaultAsync(m => m.CommunityId == community && m.UserId == user, ct);
+        if (member is not null) member.GatheringGames = null;
         foreach (var g in await db.Gatherings.Include(g => g.Invites).Where(g => g.CommunityId == community && (g.OrganizerId == user || g.Invites.Any(i => i.UserId == user && i.Active))).ToArrayAsync(ct))
         {
             var invite = g.Invites.SingleOrDefault(i => i.UserId == user); if (invite is not null) invite.Active = false;

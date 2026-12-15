@@ -12,6 +12,8 @@ public sealed partial class GatheringService
             Scheduled(g); Version(g, r.ExpectedVersion);
             if (r.Capacity is not null && (r.Capacity is < 1 or > 51 || r.Capacity < 1 + g.Invites.Count(i => i.Active && i.State == "Accepted" && i.HasSeat)))
                 throw new CommunityFailure(409, "Choose 1–51 places including the organizer. Move confirmed participants to reserve before reducing the limit.");
+            if (r.Capacity is int limit && Positions(g).Length > limit)
+                throw new CommunityFailure(409, "Remove extra team positions before lowering the limit.");
             g.Capacity = r.Capacity; g.Version++; Command(g, user, r.ClientRequestId, hash); Changed(g, user, "capacity"); await db.SaveChangesAsync(ct);
         }
         var result = await Dto(g, user, ct); await tx.CommitAsync(ct); return result;

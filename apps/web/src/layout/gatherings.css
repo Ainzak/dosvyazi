@@ -138,3 +138,13 @@
 }
 
 .gathering-place-reserve { color: var(--dv-warning); }
+
+.gatherings-page .gathering-team { padding: 14px 0; border-block: 1px solid var(--dv-line); }
+.gathering-team-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.gathering-team-row label { display: grid; gap: 6px; min-width: 0; }
+.gathering-team li { overflow-wrap: anywhere; }
+.gatherings-page .gathering-form select { width: 100%; min-width: 0; min-height: 44px; padding: 8px; color: var(--dv-text); background: var(--dv-ink); border: 1px solid var(--dv-line); border-radius: 8px; font: inherit; }
+.gathering-candidates small { color: var(--dv-accent); }
+@media (max-width: 680px) {
+  .gathering-team-row { grid-template-columns: minmax(0, 1fr); padding-bottom: 12px; border-bottom: 1px solid var(--dv-line); }
+}

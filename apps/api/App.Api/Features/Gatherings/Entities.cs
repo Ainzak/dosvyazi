@@ -17,6 +17,7 @@ public sealed class Gathering
     public Guid? CoverId { get; set; }
     public Guid? ReadyCheckId { get; set; }
     public bool VoiceEnabled { get; set; }
+    public string? LineupJson { get; set; }
     public int? Capacity { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public List<GatheringInvite> Invites { get; set; } = [];

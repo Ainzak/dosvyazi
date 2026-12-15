@@ -28,6 +28,18 @@ Creating/closing a poll or applying an option is restricted to the organizer/mod
 
 Additional routes: `GET choices`, `PUT capacity`, `PUT seat`, `POST polls`, `PUT polls/{id}/vote` and `PUT polls/{id}/decision`. Reads and commands recheck current visibility and active membership; unavailable private gatherings/polls return404. Structure and vote limits are safeguards, not measured capacity claims.
 
+## Recurring gatherings and team planning
+
+When creating a gathering, choose daily, weekly or every two weeks and 2–12 sessions including the first. Each occurrence gets separate invitations, responses, reminders, lineup and editing. The same wall time applies in the selected time zone. The server validates the entire series, including daylight-saving gaps and overlaps, before committing any session. The scheduled gathering limit applies to the whole batch. A retry of the same request returns the first gathering without duplicating invitations.
+
+In **Gatherings → Games I want invitations for**, list up to 20 games for this community. A matching title (trimmed and case-insensitive) puts a willing member first in the invite selector. Community members can discover matches by entering a game title. The preference is optional, independent of game activity and profile collections, and cleared when leaving. No invitation is sent until the organizer selects the member and submits the plan.
+
+Vote for every suitable time in a time poll. The suggestion highlights the earliest future option among those with the highest positive vote count. The organizer or moderator confirms any change. An empty ballot never picks a time.
+
+Under **Places and planning → Team positions**, organizers and moderators can name open positions and assign the organizer or confirmed players once each. The position count cannot exceed the place limit. Moving a player to reserve, declining or losing an invitation vacates the position. A vacant position never promotes a reserve player.
+
+Under the community gatherings endpoint, use `POST series` with `plan`, `days` (1, 7 or 14) and `count`. Use `GET/PUT invitation-games` for personal preferences and `GET candidates?game=...` for matches. Use `PUT {id}/lineup` with a request UUID, expected version and position list. Use a null user ID to leave a position open.
+
 ## Preparation, personal reminders and calendar
 
 Each gathering has up to30 active preparation items (160 plain-text characters each). The organizer or a community moderator adds, edits, assigns and removes items. Responsibility can be assigned only to the current organizer or a current invited community member. Only that assignee or a manager can change readiness. Edits use the gathering version and payload-bound command receipts; retries cannot restore removed items or overwrite a newer command. Up to300 historical item IDs per gathering are retained to prevent resurrection. Checklist updates refresh the shared view without sending every participant a notification. They preserve attendance responses.
