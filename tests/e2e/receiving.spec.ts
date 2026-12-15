@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { writeFile, readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { ConnectionCounter } from '../../apps/web/src/features/voice/connectionStats';
+import { AdaptiveMedia, hourlyMiB } from '../../apps/web/src/features/voice/adaptiveMedia';
+import { ConnectionCounter, emptyConnectionStats } from '../../apps/web/src/features/voice/connectionStats';
 import { createInvitation, startScreenShare, audioSettings, communityOverview, joinVoice, changeLanguage, closeSettings, settingsSection } from './workspace-navigation';
 
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream=device-count=4,fps=30', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } });
-declare global { interface Window { receivingFixture: { pcs: RTCPeerConnection[]; failStats: boolean; holdStats: boolean; releases: (() => void)[]; tracks: MediaStreamTrack[] } } }
+declare global { interface Window { receivingFixture: { pcs: RTCPeerConnection[]; loss?: boolean; failStats: boolean; holdStats: boolean; releases: (() => void)[]; tracks: MediaStreamTrack[] } } }
 async function fixture(page: Page) {
   await page.addInitScript(() => {
     const f = window.receivingFixture = { pcs: [], failStats: false, holdStats: false, releases: [], tracks: [] } as Window['receivingFixture'];
@@ -16,11 +17,21 @@ async function fixture(page: Page) {
       const stream = await capture({ audio: false, video: { deviceId: { exact: devices.at(-1)!.deviceId }, width: 1280, height: 720, frameRate: 15 } });
       f.tracks.push(...stream.getTracks()); return stream;
     };
+    const lost = new Map<string, number>();
     const get = RTCRtpReceiver.prototype.getStats;
     RTCRtpReceiver.prototype.getStats = async function () {
       if (f.failStats) throw new Error('Synthetic stats failure');
       if (f.holdStats) await new Promise<void>(resolve => f.releases.push(resolve));
-      return get.call(this);
+      const stats = await get.call(this);
+      if (f.loss === undefined) return stats;
+      const result = new Map(stats);
+      stats.forEach(row => {
+        if (row.type !== 'inbound-rtp') return;
+        const count = (lost.get(row.id) ?? row.packetsLost ?? 0) + (f.loss ? 100 : 0);
+        lost.set(row.id, count);
+        result.set(row.id, { ...row, packetsLost: count });
+      });
+      return result as RTCStatsReport;
     };
     const Native = RTCPeerConnection;
     window.RTCPeerConnection = class extends Native { constructor(...args: ConstructorParameters<typeof RTCPeerConnection>) { super(...args); f.pcs.push(this); } };
@@ -51,6 +62,44 @@ async function point(page: Page) {
   });
 }
 
+test('adaptive video observes manual restrictions, missing counters and independent budgets', () => {
+  const adaptation = new AdaptiveMedia();
+  const stats = emptyConnectionStats();
+  const limits = { adaptive: true, budgetMiB: 0 };
+  const effective = () => adaptation.resolve('all', limits, stats).effective;
+  stats.status = 'ready';
+  stats.sendBps = 1024;
+  stats.receiveBps = 1024;
+  expect(hourlyMiB(stats)).toBeCloseTo(0.879);
+  const samples = (loss: number | null, count: number) => {
+    stats.lossPercent = loss;
+    for (let i = 0; i < count; i++) {
+      stats.sampledAt = (stats.sampledAt ?? 0) + 2000;
+      adaptation.sample(stats, true);
+    }
+  };
+  samples(10, 2);
+  samples(null, 1);
+  samples(10, 2);
+  expect(effective()).toBe('all');
+  samples(10, 1);
+  expect(effective()).toBe('screen');
+  samples(10, 3);
+  expect(effective()).toBe('none');
+  samples(null, 20);
+  expect(effective()).toBe('none');
+  samples(0, 7);
+  expect(effective()).toBe('none');
+  samples(0, 1);
+  expect(effective()).toBe('screen');
+  samples(0, 8);
+  expect(effective()).toBe('all');
+  expect(adaptation.resolve('screen', limits, stats).effective).toBe('screen');
+  expect(adaptation.resolve('none', limits, stats).effective).toBe('none');
+  stats.receivedBytes = stats.sentBytes = 524288;
+  expect(adaptation.resolve('all', { adaptive: false, budgetMiB: 1 }, stats)).toEqual({ effective: 'none', overBudget: true });
+});
+
 test('RTP counters deduplicate reports, handle reset and gaps and never export raw stats', () => {
   const report = (rows: Record<string, unknown>[]) => new Map(rows.map(row => [row.id, row])) as unknown as RTCStatsReport;
   const first = report([{ id: 'v', type: 'inbound-rtp', kind: 'video', framesDecoded: 0, bytesReceived: 1000, packetsReceived: 10, packetsLost: 1, jitter: .02, address: 'private-address' }, { id: 'a', type: 'outbound-rtp', bytesSent: 500 }]);
@@ -70,7 +119,7 @@ test('RTP counters deduplicate reports, handle reset and gaps and never export r
 });
 
 test('selective receiving stops RTP, preserves voice and publishers, and exports private aggregate evidence', async ({ page, browser, context }, info) => {
-  test.setTimeout(180_000); await context.grantPermissions(['microphone', 'camera']);
+  test.setTimeout(260_000); await context.grantPermissions(['microphone', 'camera']);
   await register(page, 'Media sender'); await page.goto('/communities');
   await page.getByLabel('Community name', { exact: true }).fill('Receiving crew'); await page.getByRole('button', { name: 'Create community', exact: true }).click();
   await communityOverview(page); const invitation = await createInvitation(page);
@@ -130,13 +179,43 @@ test('selective receiving stops RTP, preserves voice and publishers, and exports
     expect(await page.evaluate(() => window.receivingFixture.tracks.map(t => t.id))).toEqual(ids);
     expect(await page.evaluate(() => window.receivingFixture.tracks.every(t => t.readyState === 'live'))).toBe(true); expect(joins).toBe(0);
     await audioSettings(peer, 'Streaming');
+    const adaptive = peer.getByLabel('Adapt incoming video to packet loss', { exact: true });
+    await expect(adaptive).not.toBeChecked();
+    await adaptive.check();
+    await peer.evaluate(() => { window.receivingFixture.loss = true; });
+    const pause = peer.getByText('Packet loss: incoming video paused.', { exact: true }).first();
+    await expect(peer.getByText('Packet loss: incoming cameras paused.', { exact: true }).first()).toBeVisible({ timeout: 12500 });
+    await expect(pause).toBeVisible({ timeout: 12500 });
+    await expect(policy(peer)).toHaveValue('all');
+    await peer.waitForTimeout(1500);
+    const paused = await point(peer);
+    await peer.evaluate(() => { window.receivingFixture.loss = false; });
+    await peer.waitForTimeout(5000);
+    const after = await point(peer);
+    const bytes = (kind: string) => after.filter(r => r.kind === kind).reduce((sum, r) =>
+      sum + Math.max(0, r.bytes - (paused.find(old => old.id === r.id)?.bytes ?? 0)), 0);
+    expect(bytes('audio')).toBeGreaterThan(0);
+    expect(bytes('video')).toBe(0);
+    await expect(pause).toHaveCount(0, { timeout: 22000 });
+    await expect(peer.getByText('Packet loss: incoming cameras paused.', { exact: true }).first()).toHaveCount(0, { timeout: 24000 });
+    await expect.poll(async () => (await point(peer)).filter(r => r.kind === 'video' &&
+      r.frames > (after.find(old => old.id === r.id)?.frames ?? 0)).length, { timeout: 12000 }).toBeGreaterThanOrEqual(2);
+    expect(joins).toBe(0);
+    await writeFile(info.outputPath('adaptive-media.json'), JSON.stringify({ loss: 'Injected receiver stats only',
+      pausedWindowSeconds: 5, audioBytes: bytes('audio'), videoBytes: bytes('video'), joins, restoredVideoStreams: 2 }));
+    const budget = peer.getByLabel('Media budget per call (MiB)', { exact: true });
+    await budget.fill('1');
+    await peer.getByRole('button', { name: 'Apply budget' }).click();
+    await expect(peer.getByText('Media budget reached. Incoming video paused.', { exact: true }).first()).toBeVisible({ timeout: 12000 });
+    await budget.clear();
+    await peer.getByRole('button', { name: 'Apply budget' }).click();
     await peer.getByText('Connection and media traffic', { exact: true }).click();
     await expect(peer.getByText('Media counters updating', { exact: true })).toBeVisible();
     await expect(peer.getByText(/Incoming video stream .*1280 × 720/)).toBeVisible();
     await peer.screenshot({ path: info.outputPath('receiving-selection-en.png'), fullPage: true });
     const downloadPromise = peer.waitForEvent('download'); await peer.getByRole('button', { name: 'Save connection report', exact: true }).click();
     const download = await downloadPromise; const report = JSON.parse(await readFile((await download.path())!, 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(report).sort()).toEqual(['connection', 'enhancedNoise', 'excludes', 'quality', 'receiving', 'reset', 'scope', 'screenContent', 'version']);
+    expect(Object.keys(report).sort()).toEqual(['connection', 'effective', 'enhancedNoise', 'excludes', 'limits', 'quality', 'receiving', 'reset', 'scope', 'screenContent', 'version']);
     expect(JSON.stringify(report)).not.toMatch(/Media sender|Media receiver|Receiving crew|example.test|127\.0\.0\.1|token":|candidate|trackSid/);
     await peer.evaluate(() => { window.receivingFixture.failStats = true; });
     await expect(peer.getByText('Media counters unavailable', { exact: true })).toBeVisible({ timeout: 8000 });
@@ -148,7 +227,7 @@ test('selective receiving stops RTP, preserves voice and publishers, and exports
     await policy(peer).selectOption('none'); await closeSettings(peer); await peer.getByRole('button', { name: 'Leave voice', exact: true }).click();
     await peer.evaluate(() => { window.receivingFixture.holdStats = false; window.receivingFixture.releases.splice(0).forEach(release => release()); });
     await expect(peer.getByLabel('Incoming video', { exact: true })).toHaveCount(0);
-    await peer.reload(); await joined(peer); await audioSettings(peer, 'Streaming'); await expect(policy(peer)).toHaveValue('none');
+    await peer.reload(); await joined(peer); await audioSettings(peer, 'Streaming'); await expect(policy(peer)).toHaveValue('none'); await expect(adaptive).toBeChecked();
     await changeLanguage(peer, 'ru');
     await peer.getByRole('button', { name: 'Настройки звука и трансляции', exact: true }).click(); await settingsSection(peer, 'Трансляции');
     await peer.getByText('Связь и медиатрафик', { exact: true }).click();

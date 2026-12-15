@@ -1,3 +1,5 @@
+import { AdaptiveMedia, loadLimits, saveLimits, validBudget } from './adaptiveMedia';
+import type { MediaLimits, VideoPolicy } from './adaptiveMedia';
 import { callState, endCall, heartbeatCall, joinCall } from '../../api/directCalls';
 import { DisconnectReason, LocalVideoTrack, ParticipantEvent, Room, RoomEvent, Track } from 'livekit-client';
 import type { LocalAudioTrack, LocalTrack, Participant, RemoteAudioTrack, RemoteVideoTrack } from 'livekit-client';
@@ -33,7 +35,7 @@ export type VoiceSnapshot = {
   cameraDevice: string; mediaError: string | null; videos: VoiceVideo[]; viewingVideo: boolean;
   quality: MediaQuality; changingQuality: QualitySource | null; qualityError: string | null;
   screenContent: ScreenContent; changingScreenContent: boolean; screenContentError: string | null;
-  receiving: 'all' | 'screen' | 'none'; connection: ConnectionStats; receivingError: string | null;
+  receiving: VideoPolicy; effective: VideoPolicy; limits: MediaLimits; overBudget: boolean; connection: ConnectionStats; receivingError: string | null;
   participantAudio: Record<string, { volume: number; muted: boolean }>;
   /** Viewer-side volume per remote screen share (track id), 0–100. */
   screenVolumes: Record<string, number>;
@@ -84,7 +86,7 @@ const initial = (): VoiceSnapshot => ({ closingAt: null, call: null, conversatio
   canShareScreen: false, canUseCamera: false, camera: false, sharing: false, changingMedia: false, cameraDevice: 'default', mediaError: null, videos: [], viewingVideo: false,
   quality: savedMediaQuality(), changingQuality: null, qualityError: null,
   screenContent: savedScreenContent(), changingScreenContent: false, screenContentError: null,
-  receiving: savedReceiving(), connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, ...savedPtt(), pttHeld: false, shortcuts: savedShortcuts() });
+  receiving: savedReceiving(), effective: savedReceiving(), limits: loadLimits(), overBudget: false, connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, ...savedPtt(), pttHeld: false, shortcuts: savedShortcuts() });
 
 export class VoiceClient {
   private value = initial();
@@ -131,6 +133,7 @@ export class VoiceClient {
   private statsTimer: ReturnType<typeof setInterval> | undefined;
   private statsPending: Room | undefined;
   private statsStarted = 0;
+  private adaptation = new AdaptiveMedia();
   private counter = new ConnectionCounter();
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   snapshot = () => this.value;
@@ -216,7 +219,8 @@ export class VoiceClient {
     this.enhancedIntent++; this.enhanced?.dispose(); this.enhanced = undefined;
     this.releaseLevelTap();
     clearInterval(this.statsTimer); this.statsTimer = undefined; this.blockedVideo.clear(); this.mutedScreenShares.clear();
-    this.update({ connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, pttHeld: false });
+    this.adaptation = new AdaptiveMedia();
+    this.update({ effective: this.value.receiving, overBudget: false, connection: emptyConnectionStats(), receivingError: null, participantAudio: {}, screenVolumes: {}, pttHeld: false });
     for (const track of this.qualityCapture) track.stop(); this.qualityCapture.clear();
     this.noiseEpoch++;
     for (const track of this.noiseCapture) track.stop(); this.noiseCapture.clear();
@@ -1055,9 +1059,16 @@ export class VoiceClient {
     finally { if (this.room === room) this.update({ startingPlayback: false }); }
   }
 
+  mediaLimits(limits: MediaLimits) {
+    if (!validBudget(limits.budgetMiB)) return;
+    if (limits.adaptive !== this.value.limits.adaptive) this.adaptation = new AdaptiveMedia();
+    saveLimits(limits);
+    this.update({ limits, ...this.adaptation.resolve(this.value.receiving, limits, this.value.connection) });
+    if (this.room) { this.applyReceiving(this.room); this.syncMedia(this.room); }
+  }
   receiving(value: VoiceSnapshot['receiving']) {
     if (!['all', 'screen', 'none'].includes(value)) return;
-    this.update({ receiving: value, receivingError: null });
+    this.update({ receiving: value, receivingError: null, ...this.adaptation.resolve(value, this.value.limits, this.value.connection) });
     try { localStorage.setItem('dosvyazi-receive-video', value); } catch { /* Session preference still applies. */ }
     if (this.room) { this.applyReceiving(this.room, true); this.syncMedia(this.room); }
   }
@@ -1089,7 +1100,7 @@ export class VoiceClient {
     this.update({ receivingError: null }); this.applyReceiving(room); this.syncMedia(room);
   }
   private wantsVideo(source: Track.Source, identity: string) {
-    return !this.blockedVideo.has(`${identity}:${source}`) && this.value.receiving !== 'none' && (this.value.receiving === 'all' || source === Track.Source.ScreenShare);
+    return !this.blockedVideo.has(`${identity}:${source}`) && this.value.effective !== 'none' && (this.value.effective === 'all' || source === Track.Source.ScreenShare);
   }
   private wantsScreenAudio(participant: Participant) {
     const screen = participant.getTrackPublication(Track.Source.ScreenShare);
@@ -1117,13 +1128,18 @@ export class VoiceClient {
       const reports = await Promise.all(tracks.map(track => track.getRTCStatsReport()));
       if (this.room !== room || room.state !== 'connected') return;
       if (tracks.length && reports.every(report => !report)) throw new Error('Media counters unsupported');
-      this.update({ connection: this.counter.sample(reports.filter((report): report is RTCStatsReport => !!report)) });
+      const connection = this.counter.sample(reports.filter((report): report is RTCStatsReport => !!report));
+      this.adaptation.sample(connection, this.value.limits.adaptive, tracks.length === 0);
+      const policy = this.adaptation.resolve(this.value.receiving, this.value.limits, connection);
+      const changed = policy.effective !== this.value.effective;
+      this.update({ connection, ...policy });
+      if (changed) { this.applyReceiving(room); this.syncMedia(room); }
     } catch {
       if (this.room === room) this.update({ connection: { ...this.value.connection, status: 'unavailable', sendBps: null, receiveBps: null, rttMs: null, jitterMs: null, lossPercent: null, videos: [] } });
     } finally { if (this.statsPending === room) this.statsPending = undefined; }
   }
   connectionReport() {
-    return { version: 2, scope: 'This browser voice connection; RTP payload only', quality: { ...this.value.quality }, receiving: this.value.receiving, screenContent: this.value.screenContent, enhancedNoise: this.value.noiseEngine !== 'browser',
+    return { version: 3, limits: this.value.limits, effective: this.value.effective, scope: 'This browser voice connection; RTP payload only', quality: { ...this.value.quality }, receiving: this.value.receiving, screenContent: this.value.screenContent, enhancedNoise: this.value.noiseEngine !== 'browser',
       connection: { ...this.value.connection }, excludes: ['HTTP/signaling', 'transport overhead', 'other applications', 'host CPU/RAM/disk'],
       reset: 'Counters reset on a new voice connection. Export contains no names, room IDs, tokens, addresses or raw WebRTC reports.' };
   }

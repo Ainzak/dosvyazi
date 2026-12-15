@@ -60,13 +60,15 @@ export function VoiceVideoPanel({ state, client }: { state: VoiceSnapshot; clien
   }}>
     <div className="voice-viewer-heading"><div><h2>{t('Shared video')}</h2>{expanded && <p>{state.name} · {t('Voice continues while you watch.')}</p>}{away && <Link className="about-link" to={callPath}>{t('Back to call')}</Link>}</div>
     <button ref={trigger} className={expanded ? 'secondary-button' : 'primary-button'} aria-expanded={expanded} onClick={() => { select(null); client.viewVideo(!expanded); }}>{t(expanded ? 'Hide shared video' : 'View shared video ({value})', { value: state.videos.length })}</button></div>
+    {expanded && state.effective !== state.receiving && <p role="status">{t(state.overBudget ? 'Media budget reached. Incoming video paused.' :
+      state.effective === 'none' ? 'Packet loss: incoming video paused.' : 'Packet loss: incoming cameras paused.')}</p>}
     {expanded && state.videos.some(video => video.local) && <p className="field-hint">{t('Use Stop to end your broadcast.')}</p>}
     {expanded && <div className={`voice-videos${focused ? ' has-focus' : ''}`}>
     {state.videos.map(video => <VideoTile key={video.id} video={video}
       name={state.participants.find(member => member.identity === video.identity)?.displayName ?? (video.local ? t('You') : t('Participant'))}
       focused={focused === video.id} focus={button => { focusButton.current = button; select(focused === video.id ? null : video.id); }} stop={() => void client.media(video.source, false)} busy={state.changingMedia}
       volume={state.screenVolumes[video.id] ?? 100} setVolume={volume => client.screenVolume(video.id, volume)}
-      muteAudio={muted => client.muteScreenAudio(video.id, muted)} receive={enabled => client.receiveVideo(video.id, enabled)} allowed={state.receiving === 'all' || (state.receiving === 'screen' && video.source === 'screen')} />)}
+      muteAudio={muted => client.muteScreenAudio(video.id, muted)} receive={enabled => client.receiveVideo(video.id, enabled)} allowed={state.effective === 'all' || (state.effective === 'screen' && video.source === 'screen')} />)}
     </div>}
   </section>;
 }
