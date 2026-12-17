@@ -1,10 +1,34 @@
-# Private bot integrations
+# Bot integrations
 
 A community owner or a member with both Manage Roles and Manage Channels can create a private bot under **Integrations** in the community overview. Select a community role, the bot capabilities and the text channels where it may send messages. A bot needs current view and send rights in each selected channel. Delegated managers can assign lower-ranked roles within their own grants and choose channels they can access. Community-wide structure access, automated changes and remote MCP consent require the owner. The integration displays the credential once. Store it in the bot process's secret configuration. The key expires after 90 days. Replacing it immediately invalidates the old key, and disabling the bot revokes access while preserving existing messages.
 
 Integrations are available by default. Operators can set `Integrations__Enabled=false` to disable them or set `Integrations__CommunityId` to restrict an instance to one community. Apply migrations before starting a new release. Use HTTPS outside local development.
 
 Disabling integrations stops new bot activity. Existing bot messages remain visible. After any bot has posted, keep a build that understands bot author records when rolling back feature exposure. A schema downgrade requires a reviewed data migration or a restore from before the rollout.
+
+## Run the sample bot
+
+Use Node.js 24 or 22.22. The [TypeScript client](../sdk/bot/dosvyazi.ts) and [sample](../sdk/bot/ping.ts) run without installing dependencies.
+
+1. Open **Communities → Bot applications** (`/bot-applications`). Expand **Run your first bot with /ping** and save both TypeScript files together in an empty directory.
+2. Enter a name and description. Enable **Accept slash commands** only. Create the application and save the one-time key in a secret store.
+3. In **Developer tools**, select **Add /ping example** and **Publish to all installations**. Publishing replaces the command list across existing installations. Use a new application for this tutorial.
+4. Choose **Install bot** or share the installation link with an administrator. Choose a community, keep slash commands enabled, allow a text channel and confirm. Only share the installation link. Keep the application key on the server running your code.
+5. In that directory, start the sample. In PowerShell 7, replace the example origin with the address shown in the guide.
+
+```powershell
+$env:DOSVYAZI_URL = 'https://chat.example.org'
+$env:DOSVYAZI_APP_KEY = Read-Host -MaskInput 'Application key'
+try { node ping.ts } finally { Remove-Item Env:DOSVYAZI_APP_KEY }
+```
+
+6. In the allowed text channel, type `/ping`, select your bot and run the command. Only the caller sees **Pong!**. Stop the process with Ctrl+C. The sample polls every three seconds and keeps cursors in memory. Persist a cursor per installation for a long-running integration.
+
+Use **Refresh usage** in **Developer tools** to see installations and the past 24 hours of invocations, replies and expirations for active installations. A bot has 15 minutes to answer. Recent authenticated failures show only time, server operation and HTTP status. The API keeps a shared in-memory buffer of 512 failures, showing up to ten per app from the last day. A restart clears the buffer. For a missing command, check channel and role access. For a command without a reply, check the bot process and key expiration.
+
+The [OpenAPI quickstart](../apps/web/public/bot-api.openapi.json) includes request examples and the credential type for each operation. To regenerate it, run `node scripts/bot-openapi.mjs path/to/openapi.json` with the API's OpenAPI export.
+
+Use `application(origin, key)` to register commands, list installations and open a scoped session with `connect(installationId)`. Refresh the session before `expiresAt`. Use `bot(origin, key)` for a standalone bot. Both scoped and standalone clients support `events(after)`, `respond(invocationId, content)` and `send(channelId, content, requestId)`. Use `notify(origin, webhookKey, content, requestId)` for webhooks. Pass a stable UUID when retrying the same send or notification. The SDK rejects redirects and requires HTTPS except on loopback. Handle `BotApiError.status` (zero for a transport or decoding error).
 
 ## HTTP API
 

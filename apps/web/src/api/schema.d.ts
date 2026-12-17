@@ -2146,6 +2146,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bot-applications/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeveloperSummary"];
+                        "application/json": components["schemas"]["DeveloperSummary"];
+                        "text/json": components["schemas"]["DeveloperSummary"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-applications/{id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PublishBotCommands"];
+                    "text/json": components["schemas"]["PublishBotCommands"];
+                    "application/*+json": components["schemas"]["PublishBotCommands"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotCommandDefinition"][];
+                        "application/json": components["schemas"]["BotCommandDefinition"][];
+                        "text/json": components["schemas"]["BotCommandDefinition"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bot-applications/installable-communities": {
         parameters: {
             query?: never;
@@ -8056,6 +8140,28 @@ export interface components {
             clientRequestId: string;
             expectedVersion: string;
         };
+        DeliveryFailure: {
+            /** Format: date-time */
+            at: string;
+            operation: string;
+            /** Format: int32 */
+            status: number | string;
+        };
+        DeveloperSummary: {
+            revision: string;
+            commands: components["schemas"]["BotCommandDefinition"][];
+            /** Format: date-time */
+            keyExpiresAt: string;
+            /** Format: int32 */
+            installations: number | string;
+            /** Format: int32 */
+            invocations: number | string;
+            /** Format: int32 */
+            answered: number | string;
+            /** Format: int32 */
+            expired: number | string;
+            failures: components["schemas"]["DeliveryFailure"][];
+        };
         DirectCallDto: {
             id: string;
             conversationId: string;
@@ -8581,6 +8687,10 @@ export interface components {
             interests: string;
             games: string;
             lookingFor: string;
+        };
+        PublishBotCommands: {
+            revision: string;
+            commands: components["schemas"]["BotCommandDefinition"][];
         };
         ReactionDto: {
             emoji: string;

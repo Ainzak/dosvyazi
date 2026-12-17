@@ -1,3 +1,4 @@
+import { DeveloperTools, Quickstart } from './DeveloperPortal';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,9 +31,10 @@ function DeveloperApplications({ user }: { user: string }) {
       await cache.invalidateQueries({ queryKey: key });
     },
   });
-  return <section className="about-panel access-panel">
+  return <section className="about-panel access-panel integration-panel developer-portal">
     <h1>{t('Bot applications')}</h1>
     <p>{t('Create a bot application and share its installation link with community admins.')}</p>
+    <Quickstart />
     {apps.isPending && <p role="status">{t('Loading integrations…')}</p>}
     {(apps.error || change.error) && <p role="alert">{t((apps.error ?? change.error)!.message)}</p>}
     {credential && <div className="integration-form"><label>{t('Copy this key now. It is shown once.')}<input value={credential} readOnly autoComplete="off" /></label>
@@ -53,6 +55,7 @@ function DeveloperApplications({ user }: { user: string }) {
     </form>}
     <ul className="integration-stack integration-bot-list">{apps.data?.map(app => <li key={app.id} className="integration-card integration-form"><h2>{app.name}</h2><p>{app.description}</p>
       <label>{t('Installation link')}<input readOnly value={`${location.origin}/bot-applications/${app.id}/install`} /></label>
+      <DeveloperTools app={app} user={user} />
       <button className="secondary-button" disabled={change.isPending} onClick={() => { showCredential(''); change.mutate({ suffix: `/${app.id}/rotate` }); }}>{t('Replace application key')}</button>
     </li>)}</ul>
   </section>;

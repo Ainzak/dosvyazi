@@ -3,7 +3,7 @@ using System.Diagnostics.Metrics;
 
 namespace App.Api.Features.Integrations;
 
-public sealed class IntegrationMetrics(RequestDelegate next)
+public sealed class IntegrationMetrics(RequestDelegate next, BotFailureHistory failures)
 {
     private static readonly Meter Meter = new("Dosvyazi.Integrations");
     private static readonly Counter<long> Requests = Meter.CreateCounter<long>("dosvyazi.integrations.requests");
@@ -30,6 +30,9 @@ public sealed class IntegrationMetrics(RequestDelegate next)
                 { "http.route", (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched" },
                 { "http.response.status_code", context.Response.StatusCode },
             };
+            if (context.Response.StatusCode >= 400 && context.Items[typeof(BotFailureHistory)] is Guid app &&
+                context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>() is { } action)
+                failures.Record(app, action.ActionName, context.Response.StatusCode);
             Requests.Add(1, tags);
             Duration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds, tags);
             return Task.CompletedTask;

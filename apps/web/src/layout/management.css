@@ -152,3 +152,18 @@
 .integration-form button { justify-self: start; }
 .integration-form .primary-button { width: auto; margin: 0; }
 .integration-panel pre { max-width: 100%; overflow: auto; margin: 0; }
+
+.developer-portal, .developer-portal .integration-card { min-width: 0; overflow-wrap: anywhere; }
+.developer-guide { margin: 16px 0; }
+.developer-guide ol { padding-inline-start: 22px; line-height: 1.55; }
+.developer-guide li + li { margin-top: 8px; }
+.developer-guide pre { padding: 12px; background: var(--dv-ink); border-radius: 8px; white-space: pre-wrap; }
+.developer-portal .integration-actions { align-items: center; }
+.developer-portal a.primary-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.developer-tools { min-width: 0; border-block: 1px solid var(--dv-line); padding: 6px 0 12px; }
+.developer-tools h3 { padding-top: 12px; }
+.developer-command { padding: 12px; background: var(--dv-ink); border-radius: 8px; }
+.developer-command .integration-actions { margin-top: 8px; }
+.developer-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 8px; }
+.developer-stats > div { display: grid; align-content: start; gap: 4px; background: var(--dv-ink); border-radius: 8px; padding: 12px; font-size: 13px; }
+.developer-stats strong { font-size: 22px; color: var(--dv-accent); }

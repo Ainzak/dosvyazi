@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { communitySection } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -578,4 +580,79 @@ oauthTest('an account MCP client reads an approved channel by name and loses acc
   } finally {
     await context.close();
   }
+});
+
+test('developer guide installs a working bot and restricts usage to the owner', async ({ page, browser, baseURL }, info) => {
+  test.setTimeout(75_000);
+  await register(page, 'Sample developer');
+  const group = await createCommunity(page, 'Developer playground');
+  await page.goto('/bot-applications');
+  await page.getByText('Run your first bot with /ping').click();
+  for (const name of ['dosvyazi.ts', 'ping.ts']) {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name, exact: true }).click();
+    await (await download).saveAs(info.outputPath(name));
+  }
+  const spec = await (await page.request.get('/bot-api.openapi.json')).json();
+  expect(spec.paths['/api/integrations/v1/applications/commands'].put.requestBody.content['application/json'].example.commands[0].name).toBe('ping');
+  await page.getByLabel('Bot name', { exact: true }).fill('Sample bot');
+  await page.getByLabel('Description', { exact: true }).fill('Checks connectivity.');
+  await page.getByRole('checkbox', { name: 'Accept slash commands', exact: true }).check();
+  await page.getByRole('button', { name: 'Create application', exact: true }).click();
+  const key = await page.getByLabel('Copy this key now. It is shown once.').inputValue();
+  const link = await page.getByLabel('Installation link').inputValue();
+  const root = '/api/v1' + new URL(link).pathname.replace('/install', '');
+  const dashboard = async () => (await page.request.get(root + '/dashboard')).json() as Promise<components['schemas']['DeveloperSummary']>;
+  const revision = (await dashboard()).revision;
+  await page.route('**/dashboard', route => route.abort(), { times: 1 });
+  await page.getByText('Developer tools', { exact: true }).click();
+  await expect(page.locator('.developer-tools [role=alert]')).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh usage' }).click();
+  await page.getByRole('button', { name: 'Add /ping example' }).click();
+  await page.getByRole('button', { name: 'Add argument' }).click();
+  await expect(page.getByLabel('Argument name')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove argument' }).click();
+  expect(await page.locator('.developer-portal').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Publish to all installations' }).click();
+  await expect(page.getByText('Commands published.', { exact: true })).toBeVisible();
+  const { commands } = await dashboard();
+  expect(commands[0]?.name).toBe('ping');
+  async function publish(actor: Page, list = commands) {
+    const csrf = (await (await actor.request.get('/api/v1/account/csrf')).json()).requestToken;
+    return actor.request.put(root + '/commands', { data: { revision, commands: list }, headers: { 'X-CSRF-TOKEN': csrf } });
+  }
+  expect((await publish(page)).status()).toBe(200);
+  expect((await publish(page, [])).status()).toBe(409);
+  const peer = await browser.newContext({ baseURL: baseURL! });
+  try {
+    const visitor = await peer.newPage();
+    await register(visitor, 'Sample visitor');
+    expect((await visitor.request.get(root + '/dashboard')).status()).toBe(404);
+    expect((await publish(visitor)).status()).toBe(404);
+  } finally { await peer.close(); }
+  const invalid = await page.request.put('/api/integrations/v1/applications/commands', {
+    headers: { Authorization: 'Bearer ' + key },
+    data: { commands: [{ name: 'bad name', description: 'private value', arguments: [], publicResponse: false }] },
+  });
+  expect(invalid.status()).toBe(422);
+  await expect.poll(async () => (await dashboard()).failures[0]?.status).toBe(422);
+  const summary = JSON.stringify(await dashboard());
+  expect(summary.includes(key)).toBe(false);
+  expect(summary).not.toContain('private value');
+  await page.getByRole('link', { name: 'Install bot', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Community', exact: true }).selectOption(group.id);
+  await expect(page.getByRole('checkbox', { name: 'general', exact: true })).toBeChecked();
+  await page.getByRole('button', { name: 'Install bot', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp('/communities/' + group.id + '#community-integrations$'));
+  await page.goto('/communities/' + group.id + '/channels/' + group.general);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('/ping');
+  await page.getByRole('button', { name: '/ping · Sample bot' }).click();
+  await page.getByRole('button', { name: 'Run bot command' }).click();
+  await expect(page.getByText(/Waiting for the bot/)).toBeVisible();
+  const { stderr } = await promisify(execFile)(process.execPath, [info.outputPath('ping.ts'), '--once'], {
+    env: { ...process.env, DOSVYAZI_URL: new URL(link).origin, DOSVYAZI_APP_KEY: key }, timeout: 20000,
+  });
+  expect(stderr).not.toContain('failed');
+  await expect(page.getByText(/Pong!/)).toBeVisible();
+  expect(await dashboard()).toMatchObject({ installations: 1, invocations: 1, answered: 1, expired: 0 });
 });

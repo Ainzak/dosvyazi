@@ -16,6 +16,14 @@ public sealed class BotApplicationController(BotApplicationService apps) : Contr
     [HttpGet]
     public Task<ActionResult<BotApplicationDto[]>> List(CancellationToken ct) => Run(() => apps.ListAsync(UserId, ct));
 
+    [HttpGet("{id:guid}/dashboard")]
+    public Task<ActionResult<DeveloperSummary>> Dashboard(Guid id, [FromServices] BotFailureHistory failures, CancellationToken ct) =>
+        Run(() => apps.DashboardAsync(id, UserId, failures, ct));
+
+    [HttpPut("{id:guid}/commands"), RequestSizeLimit(32000)]
+    public Task<ActionResult<BotCommandDefinition[]>> Publish(Guid id, PublishBotCommands request, CancellationToken ct) =>
+        Run(() => apps.PublishAsync(id, UserId, request, ct));
+
     [HttpGet("installable-communities")]
     public Task<ActionResult<CommunitySummary[]>> InstallableCommunities(CancellationToken ct) => Run(() => apps.InstallableCommunitiesAsync(UserId, ct));
 

@@ -1,0 +1,1318 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Dosvyazi bot quickstart",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/integrations/v1/applications/commands": {
+      "put": {
+        "tags": [
+          "BotApplicationRuntime"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCommandRegistration"
+              },
+              "example": {
+                "commands": [
+                  {
+                    "name": "ping",
+                    "description": "Check the bot",
+                    "arguments": [],
+                    "publicResponse": false
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCommandRegistration"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCommandRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotCommandDefinition"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotCommandDefinition"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotCommandDefinition"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "applicationKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/commands": {
+      "put": {
+        "tags": [
+          "BotApi"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCommandRegistration"
+              },
+              "example": {
+                "commands": [
+                  {
+                    "name": "ping",
+                    "description": "Check the bot",
+                    "arguments": [],
+                    "publicResponse": false
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCommandRegistration"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCommandRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotCommandDefinition"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotCommandDefinition"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotCommandDefinition"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/channels/{channel}/messages": {
+      "post": {
+        "tags": [
+          "BotApi"
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPostRequest"
+              },
+              "example": {
+                "content": "Game night starts at seven."
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPostRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/interactions/{id}/respond": {
+      "post": {
+        "tags": [
+          "BotApi"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPostRequest"
+              },
+              "example": {
+                "content": "Pong!"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPostRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInvocation"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInvocation"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInvocation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/webhooks": {
+      "post": {
+        "tags": [
+          "BotApi"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookNotification"
+              },
+              "example": {
+                "content": "Build completed"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookNotification"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookNotification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Notification accepted"
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "webhookKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/applications/installations": {
+      "get": {
+        "tags": [
+          "BotApplicationRuntime"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuntimeInstallation"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuntimeInstallation"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuntimeInstallation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "applicationKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/applications/installations/{id}/token": {
+      "post": {
+        "tags": [
+          "BotApplicationRuntime"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeCredential"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeCredential"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeCredential"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "applicationKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/events": {
+      "get": {
+        "tags": [
+          "BotApi"
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotEventPage"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotEventPage"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotEventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/events/stream": {
+      "get": {
+        "tags": [
+          "BotApi"
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE pages containing BotEventPage JSON. Resume with Last-Event-ID.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/community/structure": {
+      "get": {
+        "tags": [
+          "BotApi"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotStructure"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotStructure"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotStructure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    },
+    "/api/integrations/v1/channels/{channel}/messages/{message}": {
+      "put": {
+        "tags": [
+          "BotApi"
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "de7e2a5a-8be8-4062-a8df-eaff45feb812"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMessageEdit"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMessageEdit"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMessageEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credential"
+          },
+          "429": {
+            "description": "Rate limit reached"
+          }
+        },
+        "security": [
+          {
+            "botKey": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BotCommandRegistration": {
+        "required": [
+          "commands"
+        ],
+        "type": "object",
+        "properties": {
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotCommandDefinition"
+            }
+          }
+        }
+      },
+      "BotCommandDefinition": {
+        "required": [
+          "name",
+          "description",
+          "arguments",
+          "publicResponse"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotArgument"
+            }
+          },
+          "publicResponse": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BotArgument": {
+        "required": [
+          "name",
+          "type",
+          "required"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BotPostRequest": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotCard"
+              }
+            ]
+          }
+        }
+      },
+      "BotCard": {
+        "required": [
+          "title",
+          "actions"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAction"
+            }
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BotAction": {
+        "required": [
+          "label",
+          "command"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "choices": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "MessageDto": {
+        "required": [
+          "id",
+          "channelId",
+          "authorId",
+          "authorName",
+          "clientMessageId",
+          "sequence",
+          "content",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "authorId": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "clientMessageId": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "default": "1"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "deleted": {
+            "type": "boolean",
+            "default": false
+          },
+          "attachment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttachmentDto"
+              }
+            ]
+          },
+          "reactions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReactionDto"
+            }
+          },
+          "replyToId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mentionUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "authorKind": {
+            "type": "string",
+            "default": "user"
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotCard"
+              }
+            ]
+          }
+        }
+      },
+      "AttachmentDto": {
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "default": "File"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "durationMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stickerPackName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPreview": {
+            "type": "boolean",
+            "default": false
+          },
+          "previewSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ReactionDto": {
+        "required": [
+          "emoji",
+          "count",
+          "mine"
+        ],
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "mine": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BotInvocation": {
+        "required": [
+          "id",
+          "command",
+          "status",
+          "expiresAt",
+          "response",
+          "messageId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "command": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "response": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "messageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "WebhookNotification": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        }
+      },
+      "RuntimeInstallation": {
+        "required": [
+          "id",
+          "communityId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "communityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RuntimeCredential": {
+        "required": [
+          "token",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BotEventPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotEvent"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BotEvent": {
+        "required": [
+          "id",
+          "channelId",
+          "callerId",
+          "command",
+          "arguments",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "callerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "command": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "boolean",
+                "number",
+                "string"
+              ]
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceMessageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourceVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "BotStructure": {
+        "required": [
+          "revision",
+          "categories",
+          "channels"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotCategory"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotChannel"
+            }
+          },
+          "canCreateAtRoot": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "BotCategory": {
+        "required": [
+          "id",
+          "name",
+          "canCreate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "canCreate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BotChannel": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "categoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BotMessageEdit": {
+        "required": [
+          "expectedVersion",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "content": {
+            "type": "string"
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotCard"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "applicationKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Server-side application key"
+      },
+      "botKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Private bot or short-lived installation key"
+      },
+      "webhookKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Channel-specific webhook key"
+      }
+    }
+  }
+}

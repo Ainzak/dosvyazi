@@ -16,7 +16,7 @@ public sealed record InstallBotApplication(Guid CommunityId, Guid RoleId, Guid[]
 public sealed record RuntimeInstallation(Guid Id, Guid CommunityId);
 public sealed record RuntimeCredential(string Token, DateTimeOffset ExpiresAt);
 
-public sealed class BotApplicationService(AppDbContext db, BotService bots, BotRuntimeTokens tokens, IntegrationAvailability availability)
+public sealed partial class BotApplicationService(AppDbContext db, BotService bots, BotRuntimeTokens tokens, IntegrationAvailability availability)
 {
     private static CommunityFailure Missing() => new(404, "Bot application or installation is unavailable.");
     private static BotApplicationDto Dto(BotApplication app) =>
@@ -166,10 +166,18 @@ public sealed class BotApplicationService(AppDbContext db, BotService bots, BotR
         BotCommandService.ValidateRegistration(request);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var app = await RequireCredentialAsync(application, version, ct);
+        await SyncCommandsAsync(app, request, ct);
+        await tx.CommitAsync(ct);
+        return request.Commands;
+    }
+
+    private async Task SyncCommandsAsync(BotApplication app, BotCommandRegistration request, CancellationToken ct)
+    {
+        var application = app.Id;
         if (!app.CommandsEnabled) throw new CommunityFailure(403, "The application cannot register commands.");
         var definition = JsonSerializer.Serialize(request.Commands);
         if (app.CommandDefinitions is { } current && JsonElement.DeepEquals(
-            JsonSerializer.Deserialize<JsonElement>(current), JsonSerializer.Deserialize<JsonElement>(definition))) return request.Commands;
+            JsonSerializer.Deserialize<JsonElement>(current), JsonSerializer.Deserialize<JsonElement>(definition))) return;
 
         // Match installation's application-before-community lock order. Preserve each installation's command rules by name.
         var communities = db.BotInstallations.Where(b => b.ApplicationId == application && b.DisabledAt == null)
@@ -182,8 +190,6 @@ public sealed class BotApplicationService(AppDbContext db, BotService bots, BotR
             await BotCommandService.SyncDefinitionsAsync(db, installation, request.Commands, ct);
         app.CommandDefinitions = definition;
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return request.Commands;
     }
 
     private async Task<BotApplication> RequireCredentialAsync(Guid application, int version, CancellationToken ct)

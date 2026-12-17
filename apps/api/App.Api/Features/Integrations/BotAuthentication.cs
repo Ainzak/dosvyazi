@@ -35,6 +35,7 @@ public sealed class BotAuthentication(
             if (!availability.Enabled || token.Length != 105 || !Guid.TryParseExact(token[4..40], "D", out var appId)) return Invalid();
             var app = await db.BotApplications.AsNoTracking().SingleOrDefaultAsync(a => a.Id == appId, Context.RequestAborted);
             if (app is null || app.ExpiresAt <= DateTimeOffset.UtcNow || !Matches(app.TokenHash, token)) return Invalid();
+            Context.Items[typeof(BotFailureHistory)] = appId;
             return Ticket([new(ClaimTypes.NameIdentifier, appId.ToString()), new(TokenVersionClaim, app.TokenVersion.ToString(CultureInfo.InvariantCulture)),
                 new(CredentialKind, "application")]);
         }
@@ -55,6 +56,7 @@ public sealed class BotAuthentication(
         var bot = await db.BotInstallations.AsNoTracking().SingleOrDefaultAsync(b => b.Id == lease.Id, Context.RequestAborted);
         if (bot is null || bot.DisabledAt.HasValue || bot.TokenVersion != lease.Version || bot.ApplicationId is not Guid app ||
             !availability.Allows(bot.CommunityId) || !await db.BotApplications.AnyAsync(a => a.Id == app && a.TokenVersion == lease.AppVersion && a.ExpiresAt > DateTimeOffset.UtcNow, Context.RequestAborted)) return Invalid();
+        Context.Items[typeof(BotFailureHistory)] = app;
         return InstallationTicket(bot, lease.AppVersion, lease.ExpiresAt);
     }
 
