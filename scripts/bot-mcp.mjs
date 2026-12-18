@@ -18,6 +18,7 @@ const uuid = z.string().uuid();
 const categoryInput = { categoryId: uuid.optional(), parentRef: z.string().min(1).max(32).optional() };
 const name = z.string().trim().min(1).max(80);
 const operation = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('rollback'), resourceId: uuid }),
   z.strictObject({ op: z.literal('createRole'), name, ref: z.string().optional() }),
   z.strictObject({ op: z.literal('setRule'), roleId: uuid.optional(), roleRef: z.string().optional(), resourceId: uuid.optional(),
     targetRef: z.string().optional(), permission: z.enum(['view','send','connect','speak','camera','screen']), decision: z.enum(['allow','deny','inherit']) }),
@@ -66,8 +67,29 @@ server.registerTool('community_explain_access', {
   inputSchema: z.strictObject({ roleId: uuid, channelId: uuid }),
 }, ({ roleId, channelId }) => invoke('/community/roles/' + roleId + '/channels/' + channelId, 'GET'));
 
+server.registerTool('community_preview_role', {
+  description: 'Simulate everyone plus one role. Lists only channels visible to both the role and this integration.',
+  inputSchema: z.strictObject({ roleId: uuid }),
+  annotations: { readOnlyHint: true },
+}, ({ roleId }) => invoke('/community/roles/' + roleId + '/preview', 'GET'));
+
+server.registerTool('community_preview_gathering', {
+  description: 'Prepare one gathering for owner review. Use YYYY-MM-DDTHH:mm, an explicit time zone and exact member names or IDs excluding the owner. The reminder is personal to the organizer. Only community_apply_changes after approval sends invitations.',
+  inputSchema: z.strictObject({
+    baseRevision: z.string().regex(/^\d+$/), requestId: uuid.optional(),
+    gathering: z.strictObject({
+      title: name, localStart: z.string().length(16), timeZoneId: z.string().min(1).max(100),
+      recipients: z.array(z.string().trim().min(1).max(40)).min(1).max(50),
+      game: z.string().max(80).optional(), description: z.string().max(2000).optional(),
+      reminderMinutes: z.union([z.literal(5), z.literal(15), z.literal(60), z.literal(1440)]).optional(),
+      voiceRoom: z.boolean().optional(),
+    }),
+  }),
+}, ({ requestId, baseRevision, gathering }) => invoke('/community/change-plans', 'POST', requestId ?? randomUUID(),
+  { baseRevision, operations: [{ op: 'createGathering', gathering }] }));
+
 server.registerTool('community_preview_changes', {
-  description: 'Create a preview for the owner to review. Use the latest configuration revision. Keep the review URL for the owner.',
+  description: 'Create a preview for the owner to review. Use the latest configuration revision. Keep the review URL for the owner. Reverse renames, moves or rules with rollback alone, using the applied plan ID as resourceId.',
   inputSchema: z.strictObject({ baseRevision: z.string().regex(/^\d+$/), operations: z.array(operation).min(1).max(25), requestId: uuid.optional() }),
 }, ({ requestId, ...body }) => invoke('/community/change-plans', 'POST', requestId ?? randomUUID(), body));
 

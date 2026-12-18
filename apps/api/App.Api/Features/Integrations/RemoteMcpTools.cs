@@ -27,8 +27,19 @@ public sealed class RemoteMcpTools(AppDbContext db, BotService bots, ChangePlanS
     public Task<CallToolResult> Explain(Guid roleId, Guid channelId, CancellationToken ct) =>
         Run(RemoteMcpOptions.Read, actor => plans.ExplainAsync(actor, roleId, channelId, ct), ct);
 
+    [McpServerTool(Name = "community_preview_role", ReadOnly = true)]
+    [Description("Simulate everyone plus one role. Lists only channels visible to both the role and this integration.")]
+    public Task<CallToolResult> PreviewRole(Guid roleId, CancellationToken ct) =>
+        Run(RemoteMcpOptions.Read, actor => plans.BotViewAsync(actor, roleId, ct), ct);
+
+    [McpServerTool(Name = "community_preview_gathering")]
+    [Description("Prepare one gathering for owner review. Use YYYY-MM-DDTHH:mm, an explicit time zone, exact recipient names or IDs excluding the owner, and optionally a private voice room and an organizer reminder (5, 15, 60 or 1440 minutes). Only community_apply_changes after approval sends invitations.")]
+    public Task<CallToolResult> PreviewGathering(string baseRevision, GatheringProposal gathering, Guid? requestId = null, CancellationToken ct = default) =>
+        Run(RemoteMcpOptions.Plan, actor => plans.PreviewAsync(actor, requestId ?? Guid.NewGuid(),
+            new(baseRevision, [new("createGathering", null, null, null, null, null, null, Gathering: gathering)]), ct), ct);
+
     [McpServerTool(Name = "community_preview_changes")]
-    [Description("Preview up to 25 operations for owner review. createRole, createCategory and createChannel accept name and ref. Channels take kind Text or Voice and optional parentRef. setRule takes roleId or roleRef, resourceId or targetRef, permission view/send/connect/speak/camera/screen, decision allow/deny/inherit. Deny always wins.")]
+    [Description("Preview up to 25 operations for owner review. createRole, createCategory and createChannel accept name and ref. Channels take kind Text or Voice and optional parentRef. setRule takes roleId or roleRef, resourceId or targetRef, permission view/send/connect/speak/camera/screen, decision allow/deny/inherit. Deny always wins. To reverse a plan of renames, moves or rules use rollback alone with resourceId set to the applied plan ID.")]
     public Task<CallToolResult> Preview(string baseRevision, StructureOperation[] operations, Guid? requestId = null, CancellationToken ct = default) =>
         Run(RemoteMcpOptions.Plan, actor => plans.PreviewAsync(actor, requestId ?? Guid.NewGuid(), new(baseRevision, operations), ct), ct);
 

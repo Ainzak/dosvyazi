@@ -9,6 +9,8 @@ public sealed class Community
     public Guid ClientRequestId { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
+    public int? BotMessagesPerMinute { get; set; }
+    public int? BotPlansPerHour { get; set; }
     public long PolicyVersion { get; set; } = 1;
     public Guid? VoiceCategoryId { get; set; }
     public ICollection<Membership> Members { get; set; } = [];

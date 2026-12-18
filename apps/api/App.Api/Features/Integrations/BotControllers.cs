@@ -47,12 +47,24 @@ public sealed class BotManagementController(BotService bots, ChangePlanService p
     public Task<ActionResult<MessageDto>> TestMessage(Guid community, Guid id, BotTestRequest request, CancellationToken ct) =>
         Run(() => bots.PostAsync(null, community, id, request.ChannelId, request.RequestId, request.Content, UserId, ct), 201);
 
+    [HttpGet("limits")]
+    public Task<ActionResult<BotLimits>> Limits(Guid community, CancellationToken ct) =>
+        Run(() => plans.LimitsAsync(community, UserId, null, ct));
+
+    [HttpPut("limits")]
+    public Task<ActionResult<BotLimits>> SetLimits(Guid community, BotLimits limits, CancellationToken ct) =>
+        Run(() => plans.LimitsAsync(community, UserId, limits, ct));
+
+    [HttpGet("roles/{role:guid}/preview")]
+    public Task<ActionResult<RolePreview>> RolePreview(Guid community, Guid role, CancellationToken ct) =>
+        Run(() => plans.OwnerViewAsync(community, UserId, role, ct));
+
     [HttpGet("change-plans")]
     public Task<ActionResult<StructurePlanDto[]>> Plans(Guid community, CancellationToken ct) => Run(() => plans.ListAsync(community, UserId, ct));
 
     [HttpPut("change-plans/{id:guid}/review")]
     public Task<ActionResult<StructurePlanDto>> Review(Guid community, Guid id, PlanReviewRequest review, CancellationToken ct) =>
-        Run(() => plans.ReviewAsync(community, id, UserId, review.Approve, ct));
+        Run(() => plans.ReviewAsync(community, id, UserId, review, ct));
 
     [HttpGet("{id:guid}/commands")]
     public Task<ActionResult<ManagedBotCommand[]>> Commands(Guid community, Guid id, CancellationToken ct) =>
@@ -81,6 +93,10 @@ public sealed class BotApiController(BotService bots, ChangePlanService plans, B
         Guid.Parse(User.FindFirstValue(BotAuthentication.CommunityClaim)!),
         int.Parse(User.FindFirstValue(BotAuthentication.TokenVersionClaim)!, CultureInfo.InvariantCulture),
         int.Parse(User.FindFirstValue(BotAuthentication.AppVersionClaim)!, CultureInfo.InvariantCulture));
+
+    [HttpGet("community/roles/{role:guid}/preview")]
+    public Task<ActionResult<RolePreview>> PreviewRole(Guid role, CancellationToken ct) =>
+        Run(() => plans.BotViewAsync(Actor, role, ct));
 
     [HttpGet("community/roles")]
     public Task<ActionResult<BotRoleList>> Roles(CancellationToken ct) => Run(() => plans.ListRolesAsync(Actor, ct));

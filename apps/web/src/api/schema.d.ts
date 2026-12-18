@@ -2758,6 +2758,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/communities/{community}/integrations/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotLimits"];
+                        "application/json": components["schemas"]["BotLimits"];
+                        "text/json": components["schemas"]["BotLimits"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BotLimits"];
+                    "text/json": components["schemas"]["BotLimits"];
+                    "application/*+json": components["schemas"]["BotLimits"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BotLimits"];
+                        "application/json": components["schemas"]["BotLimits"];
+                        "text/json": components["schemas"]["BotLimits"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community}/integrations/roles/{role}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    community: string;
+                    role: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RolePreview"];
+                        "application/json": components["schemas"]["RolePreview"];
+                        "text/json": components["schemas"]["RolePreview"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/communities/{community}/integrations/change-plans": {
         parameters: {
             query?: never;
@@ -2923,6 +3031,45 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/v1/community/roles/{role}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    role: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RolePreview"];
+                        "application/json": components["schemas"]["RolePreview"];
+                        "text/json": components["schemas"]["RolePreview"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7890,6 +8037,12 @@ export interface components {
             /** Format: int64 */
             sourceVersion?: null | number | string;
         };
+        BotLimits: {
+            /** Format: int32 */
+            messagesPerMinute: null | number | string;
+            /** Format: int32 */
+            plansPerHour: null | number | string;
+        };
         BotMessageEdit: {
             /** Format: int64 */
             expectedVersion: number | string;
@@ -8429,6 +8582,20 @@ export interface components {
             reminder: components["schemas"]["ReminderDto"];
             canRemind: boolean;
         };
+        GatheringProposal: {
+            title: string;
+            localStart: string;
+            timeZoneId: string;
+            recipients: string[];
+            /** @default  */
+            game: string;
+            /** @default  */
+            description: string;
+            /** Format: int32 */
+            reminderMinutes?: null | number | string;
+            /** @default false */
+            voiceRoom: boolean;
+        };
         GatheringResponseRequest: {
             /** Format: uuid */
             clientRequestId: string;
@@ -8622,8 +8789,16 @@ export interface components {
             message: string;
             developmentLink?: null | string;
         };
+        PlanRecipient: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         PlanReviewRequest: {
             approve: boolean;
+            invitees?: null | string[];
+            /** Format: uuid */
+            rollbackOf?: null | string;
         };
         PollCreateRequest: {
             /** Format: uuid */
@@ -8758,6 +8933,14 @@ export interface components {
             /** Format: int32 */
             deny: number | string;
         };
+        ReviewedGathering: {
+            /** Format: uuid */
+            organizerId: string;
+            proposal: components["schemas"]["GatheringProposal"];
+            /** Format: date-time */
+            startAt: string;
+            invitees: components["schemas"]["PlanRecipient"][];
+        };
         RightDecision: {
             permission: string;
             allowed: boolean;
@@ -8800,6 +8983,12 @@ export interface components {
              * @default 1
              */
             rank: number | string;
+        };
+        RolePreview: {
+            revision: string;
+            /** Format: uuid */
+            roleId: string;
+            channels: components["schemas"]["VisibleResource"][];
         };
         RoleRuleChange: {
             /** Format: uuid */
@@ -8955,6 +9144,9 @@ export interface components {
              */
             loseVisibility: number | string;
             rule?: null | components["schemas"]["RoleRuleChange"];
+            gathering?: null | components["schemas"]["ReviewedGathering"];
+            /** Format: uuid */
+            rollbackOf?: null | string;
         };
         StructureOperation: {
             op: string;
@@ -8972,6 +9164,7 @@ export interface components {
             targetRef?: null | string;
             permission?: null | string;
             decision?: null | string;
+            gathering?: null | components["schemas"]["GatheringProposal"];
         };
         StructurePlanDto: {
             /** Format: uuid */
@@ -9033,6 +9226,17 @@ export interface components {
             id: string;
             email: string;
             displayName: string;
+        };
+        VisibleResource: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: string;
+            send: boolean;
+            connect: boolean;
+            speak: boolean;
+            camera: boolean;
+            screen: boolean;
         };
         VoiceChannelMember: {
             userId: string;

@@ -24,12 +24,7 @@ public sealed partial class GatheringService
                     var access = await ChannelAccess.BaseAsync(db, community, user, ct);
                     if ((access.Permissions & ChannelAccess.ManageChannels) == 0)
                         throw new CommunityFailure(403, "Manage Channels is required.");
-                    g.VoiceEnabled = true;
-                    db.VoiceRooms.Add(new VoiceRoomBinding {
-                        Id = Guid.NewGuid(), CommunityId = community, ChannelId = id, GatheringId = id,
-                        AdmissionProtected = admission, Name = RoomName(g), TemporaryStartsAt = g.StartAt.AddMinutes(-10),
-                        TemporaryEndsAt = DateTimeOffset.MaxValue, NextCheckAt = g.StartAt.AddMinutes(-10)
-                    });
+                    EnableRoom(g, admission);
                     break;
                 case "check":
                     g.ReadyCheckId = Guid.NewGuid();
@@ -53,6 +48,16 @@ public sealed partial class GatheringService
         var result = await Dto(g, user, ct);
         await tx.CommitAsync(ct);
         return result;
+    }
+
+    private void EnableRoom(Gathering g, bool admission)
+    {
+        g.VoiceEnabled = true;
+        db.VoiceRooms.Add(new VoiceRoomBinding {
+            Id = Guid.NewGuid(), CommunityId = g.CommunityId, ChannelId = g.Id, GatheringId = g.Id,
+            AdmissionProtected = admission, Name = RoomName(g), TemporaryStartsAt = g.StartAt.AddMinutes(-10),
+            TemporaryEndsAt = DateTimeOffset.MaxValue, NextCheckAt = g.StartAt.AddMinutes(-10)
+        });
     }
 
     private static string RoomName(Gathering g) => new(g.Title.EnumerateRunes().Take(40).SelectMany(r => r.ToString()).ToArray());

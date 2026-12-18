@@ -106,7 +106,7 @@ public sealed partial class GatheringService(AppDbContext db, TimeProvider clock
         catch (InvalidTimeZoneException) { throw new CommunityFailure(422, "Use a valid time zone, such as Europe/Moscow or UTC."); }
         catch (ArgumentException) { throw new CommunityFailure(422, "Choose a valid local date, time and time zone."); }
     }
-    private async Task<DateTimeOffset> ValidatePlan(Guid community, Guid organizer, GatheringPlanRequest r, CancellationToken ct)
+    internal async Task<DateTimeOffset> ValidatePlan(Guid community, Guid organizer, GatheringPlanRequest r, CancellationToken ct)
     {
         Text(r.Title, 80); Text(r.Description, 2000); Text(r.Game, 80);
         if (r.Participants is null || r.Participants.Length is < 1 or > 50 || r.Participants.Distinct().Count() != r.Participants.Length || r.Participants.Contains(organizer) || r.Participants.Contains(Guid.Empty))
@@ -133,6 +133,25 @@ public sealed partial class GatheringService(AppDbContext db, TimeProvider clock
             db.GatheringNotices.Add(new() { Id = Guid.NewGuid(), GatheringId = g.Id, UserId = user, Kind = kind, Revision = g.Revision, Version = g.Version, CreatedAt = clock.GetUtcNow() });
         CommunityAudit.Add(db, g.CommunityId, actor, "gathering." + kind, g.Id);
     }
+    // The change plan holds the community lock and owns the transaction and retry key.
+    internal async Task CreateReviewedAsync(Guid community, Guid user, Guid id, GatheringPlanRequest request,
+        DateTimeOffset expectedStart, int? reminder, bool voice, bool admission, CancellationToken ct)
+    {
+        var start = await ValidatePlan(community, user, request, ct);
+        if (start != expectedStart || start.AddMinutes(-(reminder ?? 0)) <= clock.GetUtcNow())
+            throw new CommunityFailure(409, "The proposed time has changed or passed. Prepare a new gathering.");
+        if (await db.Gatherings.CountAsync(x => x.CommunityId == community && x.Status == "Scheduled", ct) >= 100)
+            throw new CommunityFailure(409, "This community has reached its scheduled gathering limit.");
+        var gathering = new Gathering { Id = id, CommunityId = community, OrganizerId = user, CreatedAt = clock.GetUtcNow() };
+        Apply(gathering, request, start);
+        db.Gatherings.Add(gathering);
+        if (voice) EnableRoom(gathering, admission);
+        if (reminder is int minutes)
+            db.GatheringReminders.Add(new() { GatheringId = id, UserId = user, Revision = gathering.Revision,
+                Version = 1, Minutes = minutes, DueAt = start.AddMinutes(-minutes) });
+        Changed(gathering, user, "created");
+    }
+
     public async Task<GatheringDto> Create(Guid community, Guid user, GatheringPlanRequest r, CancellationToken ct, SeriesRequest? series = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct); await LockCommunity(community, user, ct);

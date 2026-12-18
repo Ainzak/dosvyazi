@@ -83,6 +83,11 @@ public static class ChannelAccess
             .Select(r => new ResourceRule(community, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct)
             : await db.ChannelRoleRules.AsNoTracking().Where(r => r.CommunityId == community && r.ChannelId == resource && (r.RoleId == community || assigned.Contains(r.RoleId)))
                 .Select(r => new ResourceRule(r.ChannelId, r.RoleId, r.Allow, r.Deny)).ToArrayAsync(ct);
+        return Evaluate(roles, category, rules, voice);
+    }
+
+    internal static EffectiveChannelAccess Evaluate(CommunityRole[] roles, ResourceRule[] category, ResourceRule[] rules, bool voice)
+    {
         var allow = category.Concat(rules).Aggregate(roles.Aggregate(0, (value, role) => value | role.Grants), (value, r) => value | r.Allow);
         var deny = category.Concat(rules).Aggregate(0, (value, r) => value | r.Deny);
         string? Reason(int bits, string name)

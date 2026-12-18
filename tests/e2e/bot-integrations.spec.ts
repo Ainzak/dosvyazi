@@ -165,7 +165,7 @@ test('local MCP previews a channel batch and applies it only after owner review'
     env: { DOSVYAZI_URL: 'http://127.0.0.1:5174', DOSVYAZI_BOT_TOKEN: token },
   }));
   try {
-    expect((await mcp.listTools()).tools).toHaveLength(5);
+    expect((await mcp.listTools()).tools.map(tool => tool.name)).toEqual(expect.arrayContaining(['community_preview_role', 'community_preview_gathering']));
     expect((await mcp.callTool({ name: 'community_list_roles' })).isError).not.toBe(true);
     const structure = await mcp.callTool({ name: 'community_get_structure' });
     expect(structure.isError).not.toBe(true);
@@ -487,6 +487,9 @@ oauthTest('remote MCP discovers OAuth, honors read-only consent and revokes acce
     expect((await mcp.listTools()).tools.map(tool => tool.name)).toContain('account_read_channel_messages');
     expect((await mcp.callTool({ name: 'community_get_structure' })).isError).not.toBe(true);
     expect((await mcp.callTool({ name: 'account_list_communities' })).isError).toBe(true);
+    expect((await mcp.callTool({ name: 'community_preview_gathering', arguments: {
+      baseRevision: '1', gathering: { title: 'Denied', localStart: '2030-01-01T10:00', timeZoneId: 'UTC', recipients: ['Test'] },
+    } })).isError).toBe(true);
     expect((await mcp.callTool({ name: 'community_apply_changes', arguments: { planId: crypto.randomUUID() } })).isError).toBe(true);
     const grants = await page.request.get(`${root}/integrations/mcp-grants`);
     const rows = await grants.json() as { id: string }[];
@@ -655,4 +658,123 @@ test('developer guide installs a working bot and restricts usage to the owner', 
   expect(stderr).not.toContain('failed');
   await expect(page.getByText(/Pong!/)).toBeVisible();
   expect(await dashboard()).toMatchObject({ installations: 1, invocations: 1, answered: 1, expired: 0 });
+});
+
+test('reviewed gatherings, role visibility, rollback and per-bot quotas', async ({ page, browser, baseURL }) => {
+  test.setTimeout(110_000);
+  await register(page, 'Event owner');
+  const { id, general } = await createCommunity(page, 'Team planning');
+  const code = await createInvitation(page);
+  const peer = await browser.newContext({ baseURL: baseURL! });
+  const client = new Client({ name: 'review-test', version: '1.0.0' });
+  try {
+    const member = await peer.newPage();
+    await register(member, 'Event guest');
+    await member.goto('/communities');
+    await member.getByLabel('Invitation code', { exact: true }).fill(code);
+    await member.getByRole('button', { name: 'Join community', exact: true }).click();
+    const root = '/api/v1/communities/' + id;
+    const management = root + '/integrations';
+    await expect.poll(async () => (await member.request.get(root)).status()).toBe(200);
+    const headers = { 'X-CSRF-TOKEN': (await (await page.request.get('/api/v1/account/csrf')).json()).requestToken };
+    const policy = await (await page.request.get(root + '/access')).json() as components['schemas']['AccessPolicy'];
+    const manager = crypto.randomUUID(), guest = crypto.randomUUID();
+    policy.roles.push({ id: manager, name: 'Manager', grants: 99, rank: 3 }, { id: guest, name: 'Guests', grants: 1, rank: 1 });
+    policy.channelRules.push({ resourceId: general, roleId: guest, allow: 0, deny: 1 });
+    expect((await page.request.put(root + '/access', { headers, data: { clientRequestId: crypto.randomUUID(), policy } })).status()).toBe(200);
+    expect((await member.request.get(management + '/roles/' + guest + '/preview')).status()).toBe(404);
+    expect((await member.request.get(management + '/limits')).status()).toBe(404);
+    const bot = await page.request.post(management, { headers, data: {
+      requestId: crypto.randomUUID(), name: 'Event planner', settings: {
+        roleId: manager, channelIds: [general], readStructure: true, sendMessages: true, planChanges: true, applyChanges: true,
+      },
+    } });
+    expect(bot.status()).toBe(201);
+    const token = (await bot.json()).token;
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: ['scripts/bot-mcp.mjs'],
+      env: { DOSVYAZI_URL: new URL(page.url()).origin, DOSVYAZI_BOT_TOKEN: token } }));
+    const call = (name: string, args: Record<string, unknown> = {}) => client.callTool({ name, arguments: args });
+    const structure = async () => (await call('community_get_structure')).structuredContent as components['schemas']['BotStructure'];
+    const baseRevision = (await structure()).revision;
+    const gathering = {
+      title: 'Weekend practice', game: 'Chess', localStart: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+      timeZoneId: 'UTC', recipients: ['Event guest'], reminderMinutes: 15, voiceRoom: true,
+    };
+    const propose = (recipients: string[], requestId = crypto.randomUUID()) =>
+      call('community_preview_gathering', { baseRevision, requestId, gathering: { ...gathering, recipients } });
+    expect((await propose(['Unknown player'])).isError).toBe(true);
+    expect((await propose(['Event guest', 'Event guest'])).isError).toBe(true);
+    type Plan = components['schemas']['StructurePlanDto'] & { reviewUrl: string };
+    const requestId = crypto.randomUUID();
+    const planned = await propose(gathering.recipients, requestId);
+    expect(planned.isError, JSON.stringify(planned.content)).not.toBe(true);
+    const event = planned.structuredContent as Plan;
+    expect((await propose(gathering.recipients, requestId)).structuredContent).toMatchObject({ id: event.id });
+    const apply = (planId: string) => call('community_apply_changes', { planId });
+    const eventPath = root + '/gatherings/' + event.changes[0]!.resourceId;
+    expect((await apply(event.id)).isError).toBe(true);
+    expect((await member.request.get(eventPath)).status()).toBe(404);
+    expect((await page.request.put(management + '/change-plans/' + event.id + '/review', { headers, data: { approve: true } })).status()).toBe(409);
+    await page.goto(event.reviewUrl);
+    const region = page.getByRole('region', { name: 'Bot change plans' });
+    await expect(region.getByText('Event guest')).toBeVisible({ timeout: 20000 });
+    await expect(region.getByText('Your reminder: 15 min before the start')).toBeVisible();
+    expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await region.getByRole('button', { name: 'Approve invitations' }).click();
+    await expect(region.getByText('approved · Weekend practice · 1')).toBeVisible();
+    expect((await member.request.get(eventPath)).status()).toBe(404);
+    const result = await apply(event.id);
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+    expect((await apply(event.id)).structuredContent).toMatchObject({ status: 'applied' });
+    expect(await (await member.request.get(eventPath)).json()).toMatchObject({ voiceEnabled: true, invites: [{ name: 'Event guest' }] });
+    expect(await (await page.request.get(eventPath + '/preparation')).json()).toMatchObject({ reminder: { minutes: 15 } });
+    expect(await (await member.request.get(eventPath + '/preparation')).json()).toMatchObject({ reminder: { minutes: null } });
+    const simulate = async () => (await call('community_preview_role', { roleId: guest })).structuredContent as components['schemas']['RolePreview'];
+    expect((await simulate()).channels.some(c => c.id === general)).toBe(false);
+    expect((await simulate()).channels.some(c => c.name === gathering.title)).toBe(false);
+    await page.getByText('Role preview and spam controls', { exact: true }).click();
+    await page.getByLabel('Preview role').selectOption(guest);
+    await expect(page.getByRole('button', { name: 'Refresh preview' })).toBeEnabled();
+    await expect(page.locator('.admin-safety')).not.toContainText('general');
+    await page.getByLabel('Preview role').selectOption(manager);
+    await expect(page.locator('.admin-safety')).toContainText('general');
+    await page.getByLabel('Check permission').selectOption('send');
+    await expect(page.getByText('Mismatches in visible channels: 1')).toBeVisible();
+    await page.getByLabel('Messages per minute').fill('1');
+    await page.getByLabel('Plans per hour').fill('3');
+    await page.getByRole('button', { name: 'Save limits' }).click();
+    await expect(page.getByText('Limits saved.')).toBeVisible();
+    const send = (key: string) => page.request.post('/api/integrations/v1/channels/' + general + '/messages', {
+      headers: { Authorization: 'Bearer ' + token, 'Idempotency-Key': key }, data: { content: 'Practice' },
+    });
+    const sendId = crypto.randomUUID();
+    expect((await send(sendId)).status()).toBe(201);
+    expect((await send(sendId)).status()).toBe(201);
+    expect((await send(crypto.randomUUID())).status()).toBe(429);
+    const preview = async (operations: unknown[]) => call('community_preview_changes', { baseRevision: (await structure()).revision, operations });
+    const review = async (proposal: Plan, button: string) => {
+      await page.goto(proposal.reviewUrl);
+      const card = region.locator('details').filter({ hasText: proposal.id }).first();
+      await card.getByRole('button', { name: button }).click({ timeout: 20000 });
+      await expect(card.locator('summary')).toContainText('approved');
+      expect((await apply(proposal.id)).structuredContent).toMatchObject({ status: 'applied' });
+    };
+    const forward = await preview([
+      { op: 'renameChannel', resourceId: general, name: 'practice' },
+      { op: 'setRule', resourceId: general, roleId: guest, permission: 'view', decision: 'inherit' },
+    ]);
+    expect(forward.isError, JSON.stringify(forward.content)).not.toBe(true);
+    const plan = forward.structuredContent as Plan;
+    await review(plan, 'Approve plan');
+    expect((await simulate()).channels.some(c => c.name === 'practice')).toBe(true);
+    const undo = await preview([{ op: 'rollback', resourceId: plan.id }]);
+    expect(undo.isError, JSON.stringify(undo.content)).not.toBe(true);
+    const inverse = undo.structuredContent as Plan;
+    expect((await apply(inverse.id)).isError).toBe(true);
+    await review(inverse, 'Approve rollback');
+    expect((await simulate()).channels.some(c => c.id === general)).toBe(false);
+    expect((await structure()).channels.some(c => c.name === 'general')).toBe(true);
+    const limited = await preview([{ op: 'renameChannel', resourceId: general, name: 'too-many' }]);
+    expect(JSON.stringify(limited.content)).toContain('429');
+  } finally { await client.close(); await peer.close(); }
 });

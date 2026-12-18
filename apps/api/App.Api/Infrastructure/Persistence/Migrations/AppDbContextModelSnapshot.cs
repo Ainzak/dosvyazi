@@ -283,6 +283,12 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("BotMessagesPerMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BotPlansPerHour")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ClientRequestId")
                         .HasColumnType("uuid");
 

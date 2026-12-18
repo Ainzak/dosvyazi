@@ -110,6 +110,8 @@ public sealed class McpAuthorizationController(AppDbContext db, BotService bots,
             <p>{T("Requested permissions", "Запрашиваемые права")} · {encoder.Encode(string.Join(", ", scopes.Where(RemoteMcpOptions.Scopes.Contains)))}</p>
             <form method="post" action="{RemoteMcpOptions.AuthorizationPath}">
             """);
+        if (scopes.Contains(RemoteMcpOptions.Plan) || scopes.Contains(RemoteMcpOptions.Apply))
+            html.Append($"<p>{T("Administration includes gathering proposals with exact member lookup. Invitations and rollbacks need separate owner approval.", "Управление включает подготовку сборов с поиском участников по точному имени или ID. Приглашения и откаты требуют отдельного подтверждения владельца.")}</p>");
         foreach (var parameter in Request.Query)
             foreach (var value in parameter.Value)
                 html.Append($"""<input type="hidden" name="{encoder.Encode(parameter.Key)}" value="{encoder.Encode(value ?? "")}">""");

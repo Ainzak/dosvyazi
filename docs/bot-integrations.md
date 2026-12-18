@@ -118,6 +118,39 @@ An example operations array for a change plan:
 
 Existing targets use `roleId` and `resourceId`. Rules accept view, send, connect, speak, camera or screen where applicable, with allow, deny or inherit. A new role starts at rank 1 with no grants. Only lower-ranked roles other than everyone can be changed. Membership assignments remain manual. Denying one role does not create an exclusive allowlist. Every role plan requires owner review, even in an automatic category. Verify effective access after application.
 
+## Gathering proposals
+
+A private integration with structure read, plan and apply permissions and a role with View, Manage Roles and Manage Channels can propose a gathering. Use the current revision from `community_get_structure`. The local and remote MCP servers accept `community_preview_gathering` with these arguments.
+
+```json
+{
+  "baseRevision": "17",
+  "requestId": "c76259f1-d7eb-443f-8bf5-87fa47c68693",
+  "gathering": {
+    "title": "Weekend practice",
+    "localStart": "2030-05-04T19:00",
+    "timeZoneId": "Europe/Moscow",
+    "game": "Chess",
+    "description": "Review the opening together",
+    "recipients": ["Player A", "Player B"],
+    "reminderMinutes": 15,
+    "voiceRoom": true
+  }
+}
+```
+
+For HTTP, post to `/api/integrations/v1/community/change-plans` with the UUID as `Idempotency-Key`, the current `baseRevision` and a single operation `{"op":"createGathering","gathering":{...}}`. Use 1–50 distinct current members, identified by exact unique display name or ID. Exclude the owner. The optional reminder (5, 15, 60 or 1440 minutes) is personal to the owner. Invitees control their own reminders. No chat access is required.
+
+Open the review link in Dosvyazi and check the event time, time zone, invitee names and IDs, room and reminder. Approval binds the exact list to the plan. Then call `community_apply_changes` with its ID within 15 minutes. This creates the gathering with the owner as organizer, sends in-app invitations and optionally schedules a restricted voice room in one transaction. Retry with the same request ID. A changed recipient, expired reminder or outdated community revision requires a new proposal.
+
+## Administration safeguards
+
+In **Community settings → Integrations → Role preview and spam controls**, select one role to inspect the combined rights of that role and everyone. Choose a permission and expected value to highlight mismatches on applicable visible channels. Threads and temporary voice rooms are excluded. The bot endpoint `GET /api/integrations/v1/community/roles/{role}/preview` and MCP tool `community_preview_role` additionally restrict the list to channels the integration can see.
+
+The owner can set independent limits per installation across the community. Count new bot messages over the previous minute (1–120) and new plans over the previous hour (1–250). Blank fields keep server defaults. Webhooks and public command replies share the posting allowance. Retries with the original idempotency key do not consume additional slots. The API returns HTTP 429 at the limit.
+
+To undo a plan consisting only of renames, moves or permission rules, use `community_preview_changes` with the current revision and a single operation `{"op":"rollback","resourceId":"<applied-plan-id>"}`. Use the same installation and MCP grant while the original plan is retained and before any further policy edits. The owner checks the inverse changes, confirms the source plan and approves the rollback. Apply the new plan separately. Creation and invitation actions cannot be undone this way. The moderation audit records review and application outcomes.
+
 ## Local MCP
 
 Create a private bot, grant structure permissions, and select a role with Manage Channels. Configure the MCP client to run `node /absolute/path/to/scripts/bot-mcp.mjs` with `DOSVYAZI_URL` and `DOSVYAZI_BOT_TOKEN` in the child environment. Install the repository's locked npm dependencies first. Ask the agent to create a tournament category, a text channel for rules and two voice channels. Open the review link and approve the batch in Dosvyazi. The agent can then apply it.

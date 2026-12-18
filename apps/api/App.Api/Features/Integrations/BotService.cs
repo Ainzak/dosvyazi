@@ -288,6 +288,9 @@ public sealed partial class BotService(AppDbContext db, IntegrationAvailability 
         if (message is null)
         {
             var now = DateTimeOffset.UtcNow;
+            var limit = await db.Communities.Where(c => c.Id == community).Select(c => c.BotMessagesPerMinute).SingleAsync(ct);
+            if (limit.HasValue && await db.Messages.CountAsync(m => m.BotInstallationId == bot.Id && m.CreatedAt > now.AddMinutes(-1), ct) >= limit.Value)
+                throw new CommunityFailure(429, "This bot has reached its message limit.");
             message = new Message
             {
                 Id = Guid.NewGuid(), ChannelId = channel, BotInstallationId = bot.Id, BotAuthorName = bot.Name,

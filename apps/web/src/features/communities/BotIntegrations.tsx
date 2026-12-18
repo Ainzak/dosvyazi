@@ -1,3 +1,4 @@
+import { AdministrationSafety } from './AdministrationSafety';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,9 +50,10 @@ function BotForm({ bot, roles, channels, categories, busy, owner, save }: {
       </label>)}</fieldset>
       {owner && !bot?.applicationId && <><label><input type="checkbox" checked={settings.planChanges ?? false}
         onChange={event => update(event.target.checked ? { planChanges: true, readStructure: true } :
-          { planChanges: false, applyChanges: false, automaticCategoryIds: [] })} />{t('Plan structure changes')}</label>
+          { planChanges: false, applyChanges: false, automaticCategoryIds: [] })} />{t('Plan structure changes and gatherings')}</label>
       <label><input type="checkbox" disabled={!settings.planChanges} checked={settings.applyChanges ?? false}
-        onChange={event => update({ applyChanges: event.target.checked, automaticCategoryIds: [] })} />{t('Apply structure changes')}</label>
+        onChange={event => update({ applyChanges: event.target.checked, automaticCategoryIds: [] })} />{t('Apply structure changes and gatherings')}</label>
+      {settings.planChanges && <p className="field-hint">{t('A bot with role and channel management rights can match exact member names or IDs for gathering proposals. Invitations and rollbacks always need owner approval.')}</p>}
       {settings.applyChanges && categories.length > 0 && <fieldset><legend>{t('Categories for automatic channel creation')}</legend>
         {categories.map(category => <label key={category.id}><input type="checkbox" checked={settings.automaticCategoryIds?.includes(category.id) ?? false}
           onChange={event => update({ automaticCategoryIds: event.target.checked ? [...(settings.automaticCategoryIds ?? []), category.id] :
@@ -198,7 +200,8 @@ export function BotIntegrations({ community: details, user }: { community: Commu
           <BotForm key={createVersion} roles={roles} categories={policy.data.categories} channels={textChannels} busy={busy} owner={owner}
             save={(name, settings, requestId) => { setToken(''); setNotice(''); change.mutate({ suffix: '', method: 'POST', body: { name, settings, requestId } }); }} />
         </details>
-        {owner && <><BotPlanReview community={community} user={user} requested={requested} />
+        {owner && <><AdministrationSafety key={community} community={community} user={user} roles={policy.data.roles} />
+          <BotPlanReview bots={list.data} community={community} user={user} requested={requested} />
           <McpGrants community={community} user={user} /></>}
       </>}
     </div>

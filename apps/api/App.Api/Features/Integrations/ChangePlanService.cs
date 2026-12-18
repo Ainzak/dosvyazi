@@ -2,22 +2,24 @@ using System.Globalization;
 using System.Text.Json;
 using App.Api.Features.Communities;
 using App.Api.Features.Voice;
+using App.Api.Features.Gatherings;
 using App.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace App.Api.Features.Integrations;
 
-public sealed record StructureOperation(string Op, string? Name, string? Kind, Guid? ResourceId, Guid? CategoryId, string? Ref, string? ParentRef, Guid? RoleId = null, string? RoleRef = null, string? TargetRef = null, string? Permission = null, string? Decision = null);
+public sealed record StructureOperation(string Op, string? Name, string? Kind, Guid? ResourceId, Guid? CategoryId, string? Ref, string? ParentRef, Guid? RoleId = null, string? RoleRef = null, string? TargetRef = null, string? Permission = null, string? Decision = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] GatheringProposal? Gathering = null);
 public sealed record StructurePlanRequest(string BaseRevision, StructureOperation[] Operations);
-public sealed record PlanReviewRequest(bool Approve);
+public sealed record PlanReviewRequest(bool Approve, Guid[]? Invitees = null, Guid? RollbackOf = null);
 public sealed record StructureChange(string Op, Guid ResourceId, string Kind, string? PreviousName, string Name,
     Guid? PreviousCategoryId, Guid? CategoryId, string? PreviousCategory, string? Category,
-    int GainVisibility = 0, int LoseVisibility = 0, RoleRuleChange? Rule = null);
+    int GainVisibility = 0, int LoseVisibility = 0, RoleRuleChange? Rule = null, ReviewedGathering? Gathering = null, Guid? RollbackOf = null);
 public sealed record StructurePlanDto(Guid Id, Guid BotId, string BaseRevision, DateTimeOffset ExpiresAt, string Status,
     StructureChange[] Changes, string ReviewPath, string? AppliedRevision);
 
-public sealed partial class ChangePlanService(AppDbContext db, BotService bots, IOptions<VoiceOptions> voiceOptions)
+public sealed partial class ChangePlanService(AppDbContext db, BotService bots, IOptions<VoiceOptions> voiceOptions, GatheringService gatherings)
 {
     private const int Manage = ChannelAccess.View | ChannelAccess.ManageChannels;
     private static CommunityFailure Invalid() => new(422, "Choose valid operations, names and destinations.");
@@ -51,13 +53,25 @@ public sealed partial class ChangePlanService(AppDbContext db, BotService bots, 
         await db.BotChangePlans.Where(p => p.CommunityId == community.Id && p.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
         if (await db.BotChangePlans.CountAsync(p => p.CommunityId == community.Id, ct) >= 250)
             throw new CommunityFailure(429, "This community has too many recent change plans.");
-        var changes = await NormalizeAsync(community, bot, request.Operations, ct);
+        if (community.BotPlansPerHour is int limit &&
+            await db.BotChangePlans.CountAsync(p => p.BotId == bot.Id && p.ExpiresAt > now.AddMinutes(-45), ct) >= limit)
+            throw new CommunityFailure(429, "This bot has reached its hourly plan limit.");
+        var changes = request.Operations switch
+        {
+            [{ Op: "createGathering", Gathering: { } proposal }] =>
+                new[] { await PreviewGatheringAsync(community, bot, proposal, ct) },
+            [{ Op: "rollback", ResourceId: Guid source, Gathering: null }] => await InverseAsync(community, bot, actor, source, ct),
+            _ when request.Operations.Any(o => o.Gathering != null) => throw Invalid(),
+            _ => await NormalizeAsync(community, bot, request.Operations, ct),
+        };
         var plan = new BotChangePlan
         {
             Id = Guid.NewGuid(), BotId = bot.Id, CommunityId = community.Id, RequestId = requestId, McpGrantId = actor.GrantId,
             Revision = community.PolicyVersion, RequestHash = hash, Changes = JsonSerializer.Serialize(changes), ExpiresAt = now.AddMinutes(15),
         };
         db.BotChangePlans.Add(plan);
+        if (changes[0].RollbackOf.HasValue)
+            CommunityAudit.Add(db, community.Id, community.OwnerId, "bot.rollback-proposed", plan.Id, bot.Id);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Dto(plan);
@@ -74,8 +88,9 @@ public sealed partial class ChangePlanService(AppDbContext db, BotService bots, 
         return plans.Select(Dto).ToArray();
     }
 
-    public async Task<StructurePlanDto> ReviewAsync(Guid community, Guid planId, Guid user, bool approve, CancellationToken ct)
+    public async Task<StructurePlanDto> ReviewAsync(Guid community, Guid planId, Guid user, PlanReviewRequest review, CancellationToken ct)
     {
+        var approve = review.Approve;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var current = await bots.RequireOwnerAsync(community, user, ct);
         var plan = await FindPlanAsync(community, planId, ct);
@@ -83,9 +98,21 @@ public sealed partial class ChangePlanService(AppDbContext db, BotService bots, 
         if (plan.ExpiresAt <= DateTimeOffset.UtcNow || plan.Revision != current.PolicyVersion) throw Stale();
         if (approve && !await db.BotInstallations.AnyAsync(b => b.Id == plan.BotId && b.DisabledAt == null && b.ApplyChanges, ct))
             throw Missing();
+        if (approve)
+        {
+            var change = ReadChanges(plan)[0];
+            // Older clients showing only structural changes cannot authorize invitations or an inverse plan.
+            if (change.RollbackOf != review.RollbackOf) throw Stale();
+            if (change.Gathering is { } gathering)
+            {
+                if (review.Invitees == null || !review.Invitees.SequenceEqual(gathering.Invitees.Select(x => x.Id)))
+                    throw new CommunityFailure(409, "Review the invitation list before approval.");
+                await CheckInviteesAsync(current, gathering, ct);
+            }
+        }
         plan.ReviewerId = user;
         plan.Rejected = !approve;
-        CommunityAudit.Add(db, community, user, approve ? "bot.plan-approved" : "bot.plan-rejected", plan.Id);
+        CommunityAudit.Add(db, community, user, approve ? "bot.plan-approved" : "bot.plan-rejected", plan.Id, plan.BotId);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Dto(plan);
@@ -120,16 +147,25 @@ public sealed partial class ChangePlanService(AppDbContext db, BotService bots, 
             var rank = current.Single(r => r.Id == bot.RoleId).Rank;
             if (rank <= 1 || changes.Any(c => c.Rule != null && current.Any(r => r.Id == c.Rule.RoleId && r.Rank >= rank))) throw Forbidden();
         }
-        foreach (var change in changes)
+        if (changes[0].Gathering is { } gathering)
         {
-            await ApplyChangeAsync(community, change, ct);
-            // Write in plan order while retaining a single transaction, including unique-name checks.
-            await db.SaveChangesAsync(ct);
-            CommunityAudit.Add(db, community.Id, plan.ReviewerId ?? community.OwnerId, $"bot.structure.{change.Op}", change.ResourceId, bot.Id);
+            await ApplyGatheringAsync(community, bot, changes[0].ResourceId, gathering, ct);
+            CommunityAudit.Add(db, community.Id, community.OwnerId, "bot.gathering-created", changes[0].ResourceId, bot.Id);
+        }
+        else
+        {
+            foreach (var change in changes)
+            {
+                await ApplyChangeAsync(community, change, ct);
+                // Write in plan order while retaining a single transaction, including unique-name checks.
+                await db.SaveChangesAsync(ct);
+                CommunityAudit.Add(db, community.Id, plan.ReviewerId ?? community.OwnerId, $"bot.structure.{change.Op}", change.ResourceId, bot.Id);
+            }
         }
         if (changes.Any(c => c.Kind == "Voice" && c.Op == "moveChannel" || c.Rule != null && c.Kind is ("Voice" or "Category")))
             await RefreshVoiceAccessAsync(community.Id, ct);
-        community.PolicyVersion = checked(community.PolicyVersion + 1);
+        if (changes[0].Gathering == null) community.PolicyVersion = checked(community.PolicyVersion + 1);
+        CommunityAudit.Add(db, community.Id, community.OwnerId, changes[0].RollbackOf.HasValue ? "bot.rollback-applied" : "bot.plan-applied", plan.Id, bot.Id);
         plan.ApplyRequestId = requestId;
         plan.AppliedRevision = community.PolicyVersion;
         bot.LastUsedAt = DateTimeOffset.UtcNow;

@@ -167,3 +167,15 @@
 .developer-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 8px; }
 .developer-stats > div { display: grid; align-content: start; gap: 4px; background: var(--dv-ink); border-radius: 8px; padding: 12px; font-size: 13px; }
 .developer-stats strong { font-size: 22px; color: var(--dv-accent); }
+
+.safety-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+.safety-results { list-style: none; padding: 0; margin: 0; max-height: 16rem; overflow: auto; }
+.safety-results li { padding: 10px 12px; background: var(--dv-ink); border-bottom: 1px solid var(--dv-line); }
+.safety-results small { display: block; font-size: 12px; }
+.safety-mismatch { color: var(--dv-danger, #ffaaa6); }
+.reviewed-plan { margin-top: 12px; }
+.reviewed-plan ol { padding-inline-start: 20px; }
+.reviewed-plan li { overflow-wrap: anywhere; }
+.reviewed-plan .integration-stack { margin-top: 12px; }
+.reviewed-plan .plan-description { white-space: pre-wrap; }
+.reviewed-plan .primary-button { width: auto; margin: 0; }
