@@ -1,3 +1,4 @@
+import { allowGameCue } from '../games/gamingMode';
 import { AdaptiveMedia, loadLimits, saveLimits, validBudget } from './adaptiveMedia';
 import type { MediaLimits, VideoPolicy } from './adaptiveMedia';
 import { callState, endCall, heartbeatCall, joinCall } from '../../api/directCalls';
@@ -23,7 +24,7 @@ import { ApiError } from '../../api/http';
 
 export type VoiceSnapshot = {
   closingAt?: string | null;
-  call: string | null; conversation: string | null; community: string | null; channel: string | null; identity: string | null; name: string; status: string; error: string | null;
+  guestPage: boolean; call: string | null; conversation: string | null; community: string | null; channel: string | null; identity: string | null; name: string; status: string; error: string | null;
   muted: boolean; deafened: boolean; joinMuted: boolean; joinDeafened: boolean; input: string; output: string; canSpeak: boolean;
   devices: MediaDeviceInfo[]; participants: VoiceState['participants']; speakers: string[]; changingAudio: boolean;
   microphones: Record<string, 'enabled' | 'muted'>;
@@ -78,7 +79,7 @@ function enhancedFailure(error: unknown) {
     ? microphoneFailure(error) : 'Enhanced noise processing failed. Your microphone is muted. Enable it to retry or turn enhanced processing off.';
 }
 const microphoneIsLive = (track: LocalAudioTrack) => track.mediaStreamTrack.readyState === 'live';
-const initial = (): VoiceSnapshot => ({ closingAt: null, call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
+const initial = (): VoiceSnapshot => ({ guestPage: false, closingAt: null, call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
   muted: true, deafened: false, ...savedJoin(), inputGain: savedInputGain('default'), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(), voiceSounds: savedVoiceSounds(),
   noiseSuppression: savedNoiseSuppression(), noiseSuppressionSupported: navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression === true,
   noiseSuppressionApplied: null, changingNoiseSuppression: false, noiseSuppressionError: null,
@@ -281,10 +282,11 @@ export class VoiceClient {
   }
 
   private playVoiceSound(sound: 'closing' | 'join' | 'leave' | 'mute' | 'unmute', otherParticipant = false) {
-    if (this.value.voiceSounds && !this.value.deafened) void this.sounds.play(sound, this.value.output, this.value.volume, otherParticipant);
+    if (this.value.voiceSounds && !this.value.deafened && allowGameCue(sound, otherParticipant)) void this.sounds.play(sound, this.value.output, this.value.volume, otherParticipant);
   }
 
-  async join(community: string, name: string, fresh = false, channel = community) {
+  async join(community: string, name: string, fresh = false, channel = community, guestPage = false) {
+    if (!this.value.community && !this.value.call && !this.busy) this.update({ guestPage });
     this.prepareVoiceSounds();
     return this.connect(community, name, fresh, channel, null);
   }
@@ -433,6 +435,17 @@ export class VoiceClient {
     try {
       const state = await (call ? callState(call) : getVoice(community, undefined, this.lease, this.value.channel ?? community));
       if (epoch !== this.epoch) return;
+      if (!call && state.move) {
+        this.epoch++;
+        this.disconnect();
+        this.lease = undefined;
+        this.generation = undefined;
+        this.mutedBeforeDeafen = true;
+        this.update({ channel: state.move.id, name: state.move.name, muted: true, camera: false, sharing: false,
+          participants: [], speakers: [], status: 'Reconnecting' });
+        await this.connect(community, state.move.name, true, state.move.id, null);
+        return;
+      }
       if (state.disconnectedByModerator) { this.moderated(); return; }
       const closingAt = !call && 'closingAt' in state && typeof state.closingAt === 'string' ? state.closingAt : null;
       if (closingAt && closingAt !== this.value.closingAt) this.playVoiceSound('closing');

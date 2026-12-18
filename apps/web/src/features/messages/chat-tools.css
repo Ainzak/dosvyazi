@@ -1,0 +1,36 @@
+.chat-tool-buttons, .chat-tool-buttons button, .chat-tool-dialog header, .chat-choice, .chat-tool-dialog .chat-public {
+  display: flex; align-items: center; gap: 8px;
+}
+.chat-tool-buttons { flex-wrap: wrap; margin-bottom: 16px; }
+.chat-tool-dialog {
+  box-sizing: border-box; margin: auto; width: min(460px, 94vw); max-height: 90dvh; overflow-y: auto;
+  background: var(--dv-sidebar); color: var(--dv-text); border: 1px solid var(--dv-line);
+  padding: clamp(16px, 4vw, 24px); border-radius: 16px;
+}
+.chat-tool-dialog::backdrop { background: #0009; }
+.chat-tool-dialog header { justify-content: space-between; margin-bottom: 16px; }
+.chat-tool-dialog h2, .chat-tool-dialog h3 { font-size: 1.1rem; margin: 0; }
+.chat-tool-dialog fieldset, .chat-tool-dialog section, .chat-tool-dialog article, .chat-tool-dialog label, .chat-poll {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; margin: 0; border: 0; padding: 0;
+}
+.chat-tool-dialog label { gap: 6px; flex: 1; }
+.chat-choice { align-items: end; }
+.chat-tool-dialog input:not([type=checkbox]), .chat-tool-dialog textarea {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 10px;
+  color: var(--dv-text); background: var(--dv-ink); border: 1px solid var(--dv-line); border-radius: 8px; font: inherit;
+}
+.chat-tool-dialog section, .chat-tool-dialog article { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--dv-line); }
+.chat-tool-dialog article p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.chat-poll { max-width: 420px; margin-block: 8px; gap: 8px; overflow-wrap: anywhere; }
+.chat-poll small, .chat-tool-dialog small, .chat-tool-dialog time { color: var(--dv-muted); }
+.chat-poll > div > button {
+  position: relative; overflow: hidden; width: 100%; min-height: 44px; padding: 10px 12px; font: inherit;
+  color: var(--dv-text); background: var(--dv-raised); border: 1px solid var(--dv-line); border-radius: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+}
+.chat-poll > div > button:enabled { cursor: pointer; }
+.chat-poll > div > button:disabled { opacity: 1; }
+.chat-poll > div > button[aria-pressed=true], .chat-poll > div > button:enabled:hover { border-color: var(--dv-accent); }
+.chat-poll button > * { position: relative; }
+.chat-poll button > span:first-child { position: absolute; inset: 0 auto 0 0; background: var(--dv-accent); opacity: .18; }
+.chat-poll > button { justify-self: start; }

@@ -108,3 +108,61 @@ test('personal ringing can be declined and retried without acquiring media', asy
     expect(await live(page)).toHaveLength(0); expect(await live(peer)).toHaveLength(0);
   } finally { await context.close(); }
 });
+
+test('group call keeps camera and screen tracks when a third person leaves', async ({ page, browser, context }) => {
+  await context.grantPermissions(['microphone', 'camera']);
+  await sources(page);
+  await register(page, 'Group host');
+  const peers = await Promise.all(['One', 'Two'].map(() => browser.newPage({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()!, permissions: ['microphone', 'camera'] })));
+  try {
+    const people = await Promise.all(peers.map(async (peer, index) => {
+      await sources(peer);
+      return register(peer, 'Group member ' + index);
+    }));
+    const response = await command(page, '/api/v1/direct-messages/groups', { clientRequestId: crypto.randomUUID(), name: 'Group call test', userIds: people.map(p => p.id) });
+    expect(response.status()).toBe(201);
+    const group = await response.json() as { id: string };
+    await Promise.all([page, ...peers].map(p => p.goto('/messages/' + group.id)));
+    await page.getByRole('button', { name: 'Start group call' }).click();
+    await connected(page);
+    for (const peer of peers) {
+      expect(await live(peer)).toHaveLength(0);
+      await peer.getByRole('region', { name: 'Incoming group call' }).getByRole('button', { name: 'Join call' }).click();
+      await connected(peer);
+    }
+    await page.getByRole('button', { name: 'Enable camera', exact: true }).click();
+    await startScreenShare(page, true);
+    const viewer = peers[0]!;
+    await viewer.getByRole('button', { name: /^View shared video/ }).click();
+    const videos = viewer.getByRole('region', { name: 'Shared video', exact: true }).locator('video');
+    await expect(videos).toHaveCount(2, { timeout: 15000 });
+    const tracks = await live(page);
+    expect(tracks.length).toBeGreaterThanOrEqual(2);
+    await peers[1]!.getByRole('button', { name: 'Leave call', exact: true }).click();
+    await expect(page.getByText('In call: 2', { exact: true })).toBeVisible({ timeout: 12000 });
+    await connected(viewer);
+    await expect(videos).toHaveCount(2);
+    expect(await live(page)).toEqual(tracks);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await viewer.getByRole('button', { name: 'Leave call', exact: true }).click();
+    await page.getByRole('button', { name: 'Leave call', exact: true }).click();
+    await expect.poll(() => live(page)).toHaveLength(0);
+  } finally { await Promise.all(peers.map(peer => peer.close())); }
+});
+
+test('missed personal call appears only in the recipient inbox and opens its conversation', async ({ page, browser }) => {
+  const peer = await browser.newPage({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()! });
+  try {
+    await register(page, 'Missed caller');
+    const recipient = await register(peer, 'Missed recipient');
+    const conversation = await (await command(page, '/api/v1/direct-messages', { clientRequestId: crypto.randomUUID(), userId: recipient.id })).json() as { id: string };
+    await peer.goto('/messages');
+    await peer.getByText('Missed calls', { exact: true }).click();
+    await expect(peer.getByText('No missed calls.')).toBeVisible();
+    expect((await command(page, '/api/v1/direct-calls/conversation/' + conversation.id, { clientRequestId: crypto.randomUUID() })).ok()).toBeTruthy();
+    const missed = peer.getByRole('navigation', { name: 'Missed calls' }).getByRole('link', { name: /Missed caller/ });
+    await expect(missed).toBeVisible({ timeout: 75000 });
+    await missed.click();
+    await expect(peer.getByRole('heading', { name: 'Missed caller' })).toBeVisible();
+  } finally { await peer.close(); }
+});

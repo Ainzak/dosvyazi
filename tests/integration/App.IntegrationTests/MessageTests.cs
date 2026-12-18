@@ -30,6 +30,30 @@ public sealed class MessageTests(AccountsDatabase database) : IClassFixture<Acco
     }
 
     [Fact]
+    public async Task ChatTools_public_votes_and_scheduled_delivery_recheck_channel_access()
+    {
+        await using var host = Factory(); using var owner = await User(host); using var member = await User(host);
+        var community = await Create(owner); await Join(owner, member, community);
+        var path = $"/api/v1/chat-tools/channels/{community.Id}/{community.Channels[0].Id}";
+        var poll = new CreatePollRequest(Guid.NewGuid(), "Time?", ["Now", "Later"], true);
+        var id = await (await Command(owner.Client, path + "/polls", poll)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Guid>();
+        var url = path + "/polls/" + id;
+        (await Command(member.Client, url + "/vote", new VoteRequest(1), "PUT")).EnsureSuccessStatusCode();
+        Assert.Equal(member.Profile.DisplayName, Assert.Single((await owner.Client.GetFromJsonAsync<PollResult>(url))!.Voters![1]));
+        var schedule = new ScheduleRequest(Guid.NewGuid(), "Reminder", DateTimeOffset.UtcNow.AddHours(1));
+        var item = (await (await Command(member.Client, path + "/scheduled", schedule)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ScheduledItem>())!;
+        (await Command(owner.Client, $"/api/v1/communities/{community.Id}/members/{member.Profile.Id}/ban", new { Banned = true }, "PUT")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await member.Client.GetAsync(url)).StatusCode);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = db.Set<ScheduledMessage>().Where(x => x.Id == item.Id);
+        await row.ExecuteUpdateAsync(u => u.SetProperty(x => x.DueAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        await scope.ServiceProvider.GetRequiredService<ChatTools>().DeliverNext(default);
+        Assert.Equal("Failed", (await row.SingleAsync()).Status);
+        Assert.False(await db.Messages.AnyAsync(x => x.ClientMessageId == item.Id));
+    }
+
+    [Fact]
     public async Task AttachmentsAreIdempotentPersistedAndProtectedAfterBanDeletionAndRestart()
     {
         await using var host = Factory(); using var owner = await User(host); using var member = await User(host); using var outsider = await User(host);

@@ -56,3 +56,6 @@
   .message-avatar-spacer { flex-basis: 32px; width: 32px; }
 }
 .workspace-topbar { position: relative; z-index: 30; }
+.conversation-notification-panel label { display: grid; gap: 6px; min-width: 0; }
+.conversation-notification-panel select { width: 100%; min-width: 0; min-height: 40px; padding: 6px; border-radius: 6px; background: var(--dv-raised); color: var(--dv-text); border: 1px solid var(--dv-line); }
+.conversation-notifications.is-compact[open] > .conversation-notification-panel { max-height: 70dvh; overflow-y: auto; }

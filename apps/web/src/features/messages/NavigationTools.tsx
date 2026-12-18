@@ -22,8 +22,48 @@ export function NotificationPreference({ scope, icon }: { scope: api.Scope; icon
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [icon]);
-  const save = useMutation({ mutationFn: (mode: string) => { if (mode !== command.current.mode) command.current = { mode, id: crypto.randomUUID() }; return api.setPreference(scope, mode, command.current.id); }, onSuccess: value => { client.setQueryData(key, value); void client.invalidateQueries({ queryKey: [...api.navigationKeys(scope.user), 'notices'] }); } });
-  return <details ref={panel} className={`conversation-notifications${icon ? ' is-compact' : ''}`}><summary aria-label={icon ? t('Notification settings') : undefined} title={icon ? t('Notification settings') : undefined}>{icon ?? t('Notification settings')}</summary><div className="conversation-notification-panel"><label>{t('Notify me about')}<select aria-label={t('Notify me about')} value={data.data?.mode ?? ''} disabled={!data.data || data.isError || save.isPending} onChange={e => save.mutate(e.target.value)}><option value="" disabled>{t('Loading…')}</option><option value="all">{t('All new messages')}</option><option value="mentions">{t('Mentions and replies')}</option><option value="quiet">{t('Quiet')}</option></select></label><small>{t('In-app notifications only. Unread counts are unchanged. Changes affect new messages; edits do not notify again.')}</small>{(data.error || save.error) && <p role="alert">{t((data.error || save.error)!.message)}</p>}</div></details>;
+  const save = useMutation({
+    mutationFn: ({ mode, community }: { mode: string; community: boolean }) => {
+      const signature = JSON.stringify([scope.container, mode, community]);
+      if (signature !== command.current.mode) command.current = { mode: signature, id: crypto.randomUUID() };
+      return api.setPreference(scope, mode, command.current.id, community);
+    },
+    onSuccess: (value, { community }) => {
+      client.setQueryData(key, value);
+      command.current.mode = '';
+      if (community) void client.invalidateQueries({ queryKey: [...api.navigationKeys(scope.user), 'channel'],
+        predicate: query => query.queryKey.at(-1) === 'preference' });
+      void client.invalidateQueries({ queryKey: [...api.navigationKeys(scope.user), 'notices'] });
+    }
+  });
+  const settings = data.data;
+  const channel = scope.kind === 'channel';
+  function selector(community: boolean) {
+    const label = t(community ? 'Community default' : 'Notify me about');
+    const selected = community ? settings?.defaultMode : settings?.inherited ? 'inherit' : settings?.mode;
+    return <label>{label}
+      <select aria-label={label} value={selected ?? ''} disabled={!settings || data.isError || save.isPending}
+        onChange={event => save.mutate({ mode: event.target.value, community })}>
+        {!settings && <option value="" disabled>{t('Loading…')}</option>}
+        {channel && !community && <option value="inherit">{t('Use community default')}</option>}
+        <option value="all">{t('All new messages')}</option>
+        <option value="mentions">{t('Mentions and replies')}</option>
+        <option value="quiet">{t('Quiet')}</option>
+      </select>
+    </label>;
+  }
+  return <details ref={panel} className={`conversation-notifications${icon ? ' is-compact' : ''}`}
+    onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
+    <summary aria-label={icon ? t('Notification settings') : undefined} title={icon ? t('Notification settings') : undefined}>{icon ?? t('Notification settings')}</summary>
+    <div className="conversation-notification-panel">
+      {channel && selector(true)}
+      {selector(false)}
+      {channel && <small>{t('The default only affects your notifications in channels without an override.')}</small>}
+      <small>{t('In-app notifications only. Unread counts are unchanged. Changes affect new messages; edits do not notify again.')}</small>
+      {(data.error || save.error) && <p role="alert">{t((data.error || save.error)!.message)}</p>}
+      {data.isError && <button type="button" className="secondary-button" onClick={() => void data.refetch()}>{t('Try again')}</button>}
+    </div>
+  </details>;
 }
 
 export function MentionPicker({ scope, selected, change, disabled }: { scope: api.Scope; selected: api.Member[]; change: (members: api.Member[]) => void; disabled: boolean }) {

@@ -49,12 +49,13 @@ public sealed class VoiceReconciler(AppDbContext database, IVoiceGateway gateway
         var leases = await database.VoiceLeases.Where(item => item.CommunityId == community && item.ChannelId == channel && item.Active).ToArrayAsync(ct);
         foreach (var lease in leases)
         {
-            var access = await ChannelAccess.VoiceAsync(database, community, channel, lease.UserId, ct);
+            var access = options.Value.AdmissionRequired
+                ? await VoiceService.RoomAccessAsync(database, community, channel, lease.UserId, ct)
+                : await ChannelAccess.VoiceAsync(database, community, channel, lease.UserId, ct);
             if (lease.Generation != room.Generation ||
                 !access.Connect || lease.CanSpeak != access.Speak || lease.CanShareScreen != access.ShareScreen || lease.CanUseCamera != access.UseCamera ||
                 !await database.Sessions.AnyAsync(item => item.Id == lease.AuthSessionId && item.UserId == lease.UserId && item.RevokedAt == null &&
-                    item.ExpiresAt > DateTimeOffset.UtcNow && item.User.SecurityStamp == lease.SecurityStamp, ct) ||
-                !await database.Memberships.AnyAsync(item => item.CommunityId == community && item.UserId == lease.UserId && item.Status == "Active", ct))
+                    item.ExpiresAt > DateTimeOffset.UtcNow && item.User.SecurityStamp == lease.SecurityStamp, ct))
             { lease.Active = false; if (!options.Value.AdmissionRequired || !room.AdmissionProtected || room.AdmissionAttempt is not null) VoiceTransitions.Request(room); else VoiceTransitions.ScheduleRemoval(room); }
             // A lost heartbeat (for example a closed tab) ends this lease, not
             // the authorized peers' room. Access/session revocation above still

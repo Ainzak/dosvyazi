@@ -85,6 +85,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         GameModel.Configure(builder);
         App.Api.Features.Stickers.StickerModel.Configure(builder);
         DirectModel.Configure(builder);
+        ChatToolsModel.Configure(builder);
         DirectCallModel.Configure(builder);
         App.Api.Features.Navigation.NavigationModel.Configure(builder);
         PreparationModel.Configure(builder);
@@ -246,6 +247,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             room.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
             room.HasOne<Category>().WithMany().HasForeignKey(item => new { item.CommunityId, item.CategoryId }).HasPrincipalKey(item => new { item.CommunityId, item.Id }).OnDelete(DeleteBehavior.Restrict);
             room.ToTable(table => table.HasCheckConstraint("CK_VoiceRooms_State", "\"Generation\" > 0 AND \"Status\" IN ('Ready', 'Pending')"));
+        });
+        builder.Entity<VoicePass>(pass =>
+        {
+            pass.HasOne<VoiceRoomBinding>().WithMany().HasForeignKey(p => p.ChannelId).OnDelete(DeleteBehavior.Cascade);
+            pass.HasIndex(p => new { p.ChannelId, p.UserId });
+            pass.HasIndex(p => p.Digest).IsUnique();
         });
         builder.Entity<VoiceLease>(lease =>
         {

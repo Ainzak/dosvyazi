@@ -8,7 +8,8 @@ public sealed class DirectCall
     public Guid Id { get; set; }
     public Guid ConversationId { get; set; }
     public Guid CallerId { get; set; }
-    public Guid RecipientId { get; set; }
+    public Guid? RecipientId { get; set; }
+    public Guid[] Dismissed { get; set; } = [];
     public Guid ClientRequestId { get; set; }
     public string Status { get; set; } = "Ringing";
     public DateTimeOffset CreatedAt { get; set; }
@@ -30,7 +31,8 @@ public sealed class DirectCallMember
     public DateTimeOffset ExpiresAt { get; set; }
 }
 public sealed record StartCallRequest(Guid ClientRequestId);
-public sealed record DirectCallDto(string Id, string ConversationId, string CallerId, string OtherName, string Status, DateTimeOffset RingUntil, string EndReason, bool CanJoin);
+public sealed record DirectCallDto(string Id, string ConversationId, string CallerId, string OtherName, string Status, DateTimeOffset RingUntil, string EndReason, bool CanJoin, bool Group = false, int Participants = 0, bool Notify = false, bool Joined = false);
+public sealed record MissedCallDto(Guid Id, Guid ConversationId, string CallerName, DateTimeOffset CreatedAt);
 
 public static class DirectCallModel
 {
@@ -39,6 +41,9 @@ public static class DirectCallModel
         model.Entity<DirectCall>(call =>
         {
             call.ToTable("DirectCalls", table => table.HasCheckConstraint("CK_DirectCalls_Status", "\"Status\" IN ('Ringing','Active','Ended') AND \"CallerId\" <> \"RecipientId\""));
+            call.Property(c => c.Dismissed).HasDefaultValueSql("ARRAY[]::uuid[]");
+            call.HasIndex(c => c.ConversationId).IsUnique().HasFilter("\"RecipientId\" IS NULL AND \"Status\" <> 'Ended'");
+            call.HasIndex(c => new { c.RecipientId, c.CreatedAt }).HasFilter("\"EndReason\" = 'Missed'");
             call.HasKey(x => x.Id);
             call.HasOne<DirectConversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
             call.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CallerId).OnDelete(DeleteBehavior.Restrict);

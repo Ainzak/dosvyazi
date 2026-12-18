@@ -1,3 +1,4 @@
+import { useGamingMode } from '../games/gamingMode';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Volume2 } from 'lucide-react';
@@ -11,7 +12,8 @@ import { useGameActivity } from '../games/useGameActivity';
 /** Right-hand list of everyone who can see this channel, grouped like Discord's member list. */
 export function MemberList({ community, channel, user }: { community: CommunityDetails; channel: string; user: UserProfile }) {
   const { t } = useI18n();
-  const query = useQuery({ queryKey: [...navigationKeys(user.id), 'member-list', channel], queryFn: ({ signal }) => members({ kind: 'channel', container: channel, user: user.id }, '', signal), refetchInterval: 60_000 });
+  const { background } = useGamingMode();
+  const query = useQuery({ queryKey: [...navigationKeys(user.id), 'member-list', channel], queryFn: ({ signal }) => members({ kind: 'channel', container: channel, user: user.id }, '', signal), refetchInterval: background ? false : 60_000 });
   const inVoice = new Set(community.voiceChannels?.flatMap(room => room.members?.map(member => member.userId) ?? []));
   const everyone = query.data ? [...query.data, { id: user.id, name: user.displayName }].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)) : [];
   const activity = useGameActivity(user.id, everyone.map(person => person.id));

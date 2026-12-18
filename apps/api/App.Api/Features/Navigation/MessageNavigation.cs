@@ -31,11 +31,18 @@ public static class MessageNavigation
         foreach (var user in message.MentionUserIds)
             if (!(await ChannelAccess.ResolveAsync(db, channel.CommunityId, channel, user, ct)).View)
                 throw new CommunityFailure(422, "A mentioned member cannot view this conversation.");
-        var all = await db.ConversationPreferences.Where(p => p.Kind == "channel" && p.ContainerId == channel.Id && p.Mode == "all").Select(p => p.UserId).ToArrayAsync(ct);
-        foreach (var user in all.Concat(message.MentionUserIds).Concat(replyAuthor.HasValue ? [replyAuthor.Value] : Array.Empty<Guid>()).Distinct())
+        var settings = await db.ConversationPreferences.AsNoTracking().Where(p =>
+            (p.Kind == "channel" && p.ContainerId == channel.Id) || (p.Kind == "default" && p.ContainerId == channel.CommunityId))
+            .Select(p => new { p.UserId, p.Kind, p.Mode }).ToListAsync(ct);
+        var modes = settings.GroupBy(p => p.UserId).ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.Kind == "channel").First().Mode);
+        var mentions = message.MentionUserIds.ToHashSet();
+        if (replyAuthor.HasValue) mentions.Add(replyAuthor.Value);
+        foreach (var user in modes.Where(x => x.Value == "all").Select(x => x.Key).Union(mentions))
         {
-            if (user == message.AuthorId || !(await ChannelAccess.ResolveAsync(db, channel.CommunityId, channel, user, ct)).View) continue;
-            await NoticeAsync(db, user, "channel", channel.Id, message.Id, message.CreatedAt, message.MentionUserIds.Contains(user) || replyAuthor == user, ct);
+            if (user == message.AuthorId || modes.GetValueOrDefault(user) == "quiet" ||
+                !(await ChannelAccess.ResolveAsync(db, channel.CommunityId, channel, user, ct)).View) continue;
+            db.MessageNotices.Add(new() { Id = Guid.NewGuid(), UserId = user, Kind = "channel", ContainerId = channel.Id,
+                MessageId = message.Id, CreatedAt = message.CreatedAt, Mention = mentions.Contains(user) });
         }
     }
     public static async Task DirectAsync(AppDbContext db, DirectConversation conversation, DirectMessage message, CancellationToken ct)
@@ -44,9 +51,19 @@ public static class MessageNavigation
         if (message.ReplyToId.HasValue)
             replyAuthor = await db.DirectMessages.Where(m => m.Id == message.ReplyToId && m.ConversationId == conversation.Id && !m.Deleted).Select(m => (Guid?)m.AuthorId).SingleOrDefaultAsync(ct)
                 ?? throw new CommunityFailure(404, "Reply source is unavailable.");
-        if (message.MentionUserIds.Any(u => u != conversation.LowerUserId && u != conversation.UpperUserId)) throw new CommunityFailure(422, "A mentioned member cannot view this conversation.");
-        var other = message.AuthorId == conversation.LowerUserId ? conversation.UpperUserId : conversation.LowerUserId;
-        await NoticeAsync(db, other, "direct", conversation.Id, message.Id, message.CreatedAt, message.MentionUserIds.Contains(other) || replyAuthor == other, ct);
+        Guid[] members = conversation.GroupName == null ? [conversation.LowerUserId!.Value, conversation.UpperUserId!.Value] :
+            await db.Set<DirectGroupMember>().Where(m => m.ConversationId == conversation.Id).Select(m => m.UserId).ToArrayAsync(ct);
+        if (message.MentionUserIds.Except(members).Any()) throw new CommunityFailure(422, "A mentioned member cannot view this conversation.");
+        if (conversation.GroupName != null)
+        {
+            var blocked = await db.UserBlocks.Where(b =>
+                (b.UserId == message.AuthorId && members.Contains(b.BlockedUserId)) ||
+                (b.BlockedUserId == message.AuthorId && members.Contains(b.UserId)))
+                .Select(b => b.UserId == message.AuthorId ? b.BlockedUserId : b.UserId).ToArrayAsync(ct);
+            members = members.Except(blocked).ToArray();
+        }
+        foreach (var other in members.Where(u => u != message.AuthorId))
+            await NoticeAsync(db, other, "direct", conversation.Id, message.Id, message.CreatedAt, message.MentionUserIds.Contains(other) || replyAuthor == other, ct);
     }
     private static async Task NoticeAsync(AppDbContext db, Guid user, string kind, Guid container, Guid message, DateTimeOffset created, bool mention, CancellationToken ct)
     {

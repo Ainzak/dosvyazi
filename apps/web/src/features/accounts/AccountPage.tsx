@@ -77,6 +77,7 @@ function SignInForm({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate(); const location = useLocation();
   const destination = (location.state as { returnTo?: unknown } | null)?.returnTo;
   const returnTo = typeof destination === 'string' && (/^\/invite\/[a-f0-9]{64}$/.test(destination) ||
+    /^\/voice-guest\/[a-f0-9-]{36}\/[a-f0-9-]{36}(?:#[A-F0-9]{48})?$/.test(destination) ||
     /^\/bot-applications\/[a-f0-9-]{36}\/install$/.test(destination)) ? destination : '/account';
   const isRegister = mode === 'register';
   const submit = useMutation({ mutationFn: (data: FormData) => {

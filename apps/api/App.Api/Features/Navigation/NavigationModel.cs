@@ -44,9 +44,10 @@ public static class NavigationModel
     public static void Configure(ModelBuilder model)
     {
         model.Entity<ConversationPreference>(p => {
+            p.HasIndex(x => new { x.Kind, x.ContainerId, x.Mode });
             p.HasKey(x => new { x.UserId, x.Kind, x.ContainerId }); p.Property(x => x.Kind).HasMaxLength(8); p.Property(x => x.Mode).HasMaxLength(8);
             p.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-            p.ToTable(t => { t.HasCheckConstraint("CK_ConversationPreference_Kind", "\"Kind\" IN ('channel','direct')"); t.HasCheckConstraint("CK_ConversationPreference_Mode", "\"Mode\" IN ('all','mentions','quiet')"); });
+            p.ToTable(t => { t.HasCheckConstraint("CK_ConversationPreference_Kind", "\"Kind\" IN ('channel','direct','default')"); t.HasCheckConstraint("CK_ConversationPreference_Mode", "\"Mode\" IN ('all','mentions','quiet')"); });
         });
         model.Entity<MessageBookmark>(b => {
             b.HasIndex(x => new { x.UserId, x.Kind, x.MessageId }).IsUnique(); b.HasIndex(x => new { x.UserId, x.CreatedAt, x.Id });

@@ -17,6 +17,7 @@ public sealed class DirectCallAdmission(AppDbContext db, DirectCallService servi
         if (!Guid.TryParseExact(jwt.Subject, "N", out var subject)) throw Denied();
         var hint = await db.Set<DirectCallMember>().AsNoTracking().SingleOrDefaultAsync(m => m.Id == subject, ct) ?? throw Denied();
         var call = await service.LockAsync(hint.CallId, ct); await service.RefreshAsync(call, ct);
+        if (!await db.Set<DirectCallMember>().AnyAsync(m => m.Id == subject && m.CallId == call.Id, ct)) throw Denied();
         if (call.Status != "Active" || jwt.ValidTo <= DateTime.UtcNow || jwt.ValidFrom > DateTime.UtcNow.AddSeconds(5)) throw Denied();
         try
         {
@@ -65,7 +66,9 @@ public sealed class DirectCallAdmission(AppDbContext db, DirectCallService servi
             try
             {
                 db.ChangeTracker.Clear(); await using var tx = await db.Database.BeginTransactionAsync(recovery.Token);
-                var call = await service.LockAsync(id, recovery.Token); DirectCallService.End(call, "Interrupted");
+                var call = await service.LockAsync(id, recovery.Token);
+                if (call.RecipientId != null) DirectCallService.End(call, "Interrupted");
+                else if (call.AdmissionAttempt == operation) { call.AdmissionAttempt = null; call.AdmissionDeadline = null; }
                 await db.SaveChangesAsync(recovery.Token); await tx.CommitAsync(recovery.Token);
             }
             catch (Exception e) when (e is OperationCanceledException or Npgsql.NpgsqlException or DbUpdateException) { /* The durable deadline remains for worker recovery. */ }

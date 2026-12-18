@@ -456,6 +456,524 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/communities/{id}/voice/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CapacityRequest"];
+                    "text/json": components["schemas"]["CapacityRequest"];
+                    "application/*+json": components["schemas"]["CapacityRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/channels/{channelId}/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CapacityRequest"];
+                    "text/json": components["schemas"]["CapacityRequest"];
+                    "application/*+json": components["schemas"]["CapacityRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MoveVoiceRequest"];
+                    "text/json": components["schemas"]["MoveVoiceRequest"];
+                    "application/*+json": components["schemas"]["MoveVoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/channels/{channelId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MoveVoiceRequest"];
+                    "text/json": components["schemas"]["MoveVoiceRequest"];
+                    "application/*+json": components["schemas"]["MoveVoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["VoicePassInfo"][];
+                        "application/json": components["schemas"]["VoicePassInfo"][];
+                        "text/json": components["schemas"]["VoicePassInfo"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/channels/{channelId}/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["VoicePassInfo"][];
+                        "application/json": components["schemas"]["VoicePassInfo"][];
+                        "text/json": components["schemas"]["VoicePassInfo"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/guests/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["VoiceCode"];
+                        "application/json": components["schemas"]["VoiceCode"];
+                        "text/json": components["schemas"]["VoiceCode"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/channels/{channelId}/guests/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["VoiceCode"];
+                        "application/json": components["schemas"]["VoiceCode"];
+                        "text/json": components["schemas"]["VoiceCode"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/guests/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoiceCode"];
+                    "text/json": components["schemas"]["VoiceCode"];
+                    "application/*+json": components["schemas"]["VoiceCode"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/channels/{channelId}/guests/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoiceCode"];
+                    "text/json": components["schemas"]["VoiceCode"];
+                    "application/*+json": components["schemas"]["VoiceCode"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/guests/{passId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    passId: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{id}/voice/channels/{channelId}/guests/{passId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    passId: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/livekit/{path}": {
         parameters: {
             query?: never;
@@ -1556,6 +2074,578 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/groups/{container}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePollRequest"];
+                    "text/json": components["schemas"]["CreatePollRequest"];
+                    "application/*+json": components["schemas"]["CreatePollRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                        "application/json": string;
+                        "text/json": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/channels/{community}/{container}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePollRequest"];
+                    "text/json": components["schemas"]["CreatePollRequest"];
+                    "application/*+json": components["schemas"]["CreatePollRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                        "application/json": string;
+                        "text/json": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/groups/{container}/polls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PollResult"];
+                        "application/json": components["schemas"]["PollResult"];
+                        "text/json": components["schemas"]["PollResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/channels/{community}/{container}/polls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PollResult"];
+                        "application/json": components["schemas"]["PollResult"];
+                        "text/json": components["schemas"]["PollResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/groups/{container}/polls/{id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoteRequest"];
+                    "text/json": components["schemas"]["VoteRequest"];
+                    "application/*+json": components["schemas"]["VoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PollResult"];
+                        "application/json": components["schemas"]["PollResult"];
+                        "text/json": components["schemas"]["PollResult"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/channels/{community}/{container}/polls/{id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoteRequest"];
+                    "text/json": components["schemas"]["VoteRequest"];
+                    "application/*+json": components["schemas"]["VoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PollResult"];
+                        "application/json": components["schemas"]["PollResult"];
+                        "text/json": components["schemas"]["PollResult"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/groups/{container}/polls/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PollResult"];
+                        "application/json": components["schemas"]["PollResult"];
+                        "text/json": components["schemas"]["PollResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/channels/{community}/{container}/polls/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PollResult"];
+                        "application/json": components["schemas"]["PollResult"];
+                        "text/json": components["schemas"]["PollResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/groups/{container}/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScheduledItem"][];
+                        "application/json": components["schemas"]["ScheduledItem"][];
+                        "text/json": components["schemas"]["ScheduledItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScheduleRequest"];
+                    "text/json": components["schemas"]["ScheduleRequest"];
+                    "application/*+json": components["schemas"]["ScheduleRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScheduledItem"];
+                        "application/json": components["schemas"]["ScheduledItem"];
+                        "text/json": components["schemas"]["ScheduledItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/channels/{community}/{container}/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScheduledItem"][];
+                        "application/json": components["schemas"]["ScheduledItem"][];
+                        "text/json": components["schemas"]["ScheduledItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScheduleRequest"];
+                    "text/json": components["schemas"]["ScheduleRequest"];
+                    "application/*+json": components["schemas"]["ScheduleRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScheduledItem"];
+                        "application/json": components["schemas"]["ScheduledItem"];
+                        "text/json": components["schemas"]["ScheduledItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/groups/{container}/scheduled/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat-tools/channels/{community}/{container}/scheduled/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    container: string;
+                    id: string;
+                    community: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5739,6 +6829,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/direct-calls/missed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MissedCallDto"][];
+                        "application/json": components["schemas"]["MissedCallDto"][];
+                        "text/json": components["schemas"]["MissedCallDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/direct-calls": {
         parameters: {
             query?: never;
@@ -6061,6 +7188,94 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/direct-messages/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDirectGroup"];
+                    "text/json": components["schemas"]["CreateDirectGroup"];
+                    "application/*+json": components["schemas"]["CreateDirectGroup"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DirectConversationDto"];
+                        "application/json": components["schemas"]["DirectConversationDto"];
+                        "text/json": components["schemas"]["DirectConversationDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/direct-messages/{conversation}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    conversation: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeDirectGroup"];
+                    "text/json": components["schemas"]["ChangeDirectGroup"];
+                    "application/*+json": components["schemas"]["ChangeDirectGroup"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8085,11 +9300,8 @@ export interface components {
             content: string;
         };
         CapacityRequest: {
-            /** Format: uuid */
-            clientRequestId: string;
-            expectedVersion: string;
             /** Format: int32 */
-            capacity: null | number | string;
+            capacity: number | string;
         };
         CatchUpPage: {
             events: components["schemas"]["MessageEvent"][];
@@ -8101,6 +9313,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        ChangeDirectGroup: {
+            /** Format: uuid */
+            clientRequestId: string;
+            /** Format: uuid */
+            userId: string;
+            remove: boolean;
         };
         ChangeForumTopicRequest: {
             /** Format: uuid */
@@ -8253,6 +9472,12 @@ export interface components {
             invite: components["schemas"]["InviteSummary"];
             code: string;
         };
+        CreateDirectGroup: {
+            /** Format: uuid */
+            clientRequestId: string;
+            name: string;
+            userIds: string[];
+        };
         CreateForumTopicRequest: {
             /** Format: uuid */
             clientRequestId: string;
@@ -8272,6 +9497,13 @@ export interface components {
             clientRequestId: string;
             name: string;
             title: string;
+        };
+        CreatePollRequest: {
+            /** Format: uuid */
+            clientRequestId: string;
+            question: string;
+            choices: string[];
+            publicVotes: boolean;
         };
         CreateThreadRequest: {
             /** Format: uuid */
@@ -8325,6 +9557,17 @@ export interface components {
             ringUntil: string;
             endReason: string;
             canJoin: boolean;
+            /** @default false */
+            group: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            participants: number | string;
+            /** @default false */
+            notify: boolean;
+            /** @default false */
+            joined: boolean;
         };
         DirectCatchUp: {
             events: components["schemas"]["DirectEventDto"][];
@@ -8343,6 +9586,7 @@ export interface components {
             contactUnavailable: boolean;
             /** Format: date-time */
             updatedAt: string;
+            group?: null | components["schemas"]["DirectGroupInfo"];
         };
         DirectEventDto: {
             eventId: string;
@@ -8350,6 +9594,11 @@ export interface components {
             sequence: string;
             kind: string;
             message: null | components["schemas"]["DirectMessageDto"];
+        };
+        DirectGroupInfo: {
+            /** Format: uuid */
+            ownerId: string;
+            members: components["schemas"]["DirectParticipant"][];
         };
         DirectInbox: {
             conversations: components["schemas"]["DirectConversationDto"][];
@@ -8373,6 +9622,13 @@ export interface components {
             attachment: null | components["schemas"]["AttachmentDto"];
             replyToId?: null | string;
             mentionUserIds?: null | string[];
+            /** @default false */
+            isPoll: boolean;
+        };
+        DirectParticipant: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         DirectReadRequest: {
             sequence: string;
@@ -8748,6 +10004,8 @@ export interface components {
             /** @default user */
             authorKind: string;
             card?: null | components["schemas"]["BotCard"];
+            /** @default false */
+            isPoll: boolean;
         };
         MessageEvent: {
             eventId: string;
@@ -8766,6 +10024,21 @@ export interface components {
             messages: components["schemas"]["MessageDto"][];
             watermark: string;
             hasOlder: boolean;
+        };
+        MissedCallDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversationId: string;
+            callerName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MoveVoiceRequest: {
+            /** Format: uuid */
+            leaseId: string;
+            /** Format: uuid */
+            destination: string;
         };
         NoticeDto: {
             id: string;
@@ -8833,6 +10106,17 @@ export interface components {
             /** @default UTC */
             timeZoneId: string;
         };
+        PollResult: {
+            /** Format: uuid */
+            id: string;
+            choices: string[];
+            counts: (number | string)[];
+            voters: null | string[][];
+            /** Format: int32 */
+            mine: null | number | string;
+            closed: boolean;
+            canClose: boolean;
+        };
         PollVoteRequest: {
             /** Format: uuid */
             clientRequestId: string;
@@ -8843,11 +10127,15 @@ export interface components {
         };
         PreferenceDto: {
             mode: string;
+            defaultMode: string;
+            inherited: boolean;
         };
         PreferenceRequest: {
             /** Format: uuid */
             clientRequestId: string;
             mode: string;
+            /** @default false */
+            communityDefault: boolean;
         };
         ProfileDetailsRequest: {
             about: string;
@@ -9021,6 +10309,21 @@ export interface components {
         };
         SavePackRequest: {
             saved: boolean;
+        };
+        ScheduledItem: {
+            /** Format: uuid */
+            id: string;
+            content: string;
+            /** Format: date-time */
+            dueAt: string;
+            status: string;
+        };
+        ScheduleRequest: {
+            /** Format: uuid */
+            clientRequestId: string;
+            content: string;
+            /** Format: date-time */
+            dueAt: string;
         };
         SearchPage: {
             messages: components["schemas"]["MessageDto"][];
@@ -9258,6 +10561,14 @@ export interface components {
             participants: number | string;
             members?: null | components["schemas"]["VoiceChannelMember"][];
         };
+        VoiceCode: {
+            code: string;
+        };
+        VoiceDestination: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         VoiceJoinDto: {
             leaseId: string;
             identity: string;
@@ -9284,6 +10595,13 @@ export interface components {
             /** Format: int32 */
             audioTracks: number | string;
         };
+        VoicePassInfo: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         VoiceStateDto: {
             status: string;
             generation: string;
@@ -9308,6 +10626,30 @@ export interface components {
             canUseCamera: boolean;
             /** Format: date-time */
             closingAt?: null | string;
+            /**
+             * Format: int32
+             * @default 16
+             */
+            capacity: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            occupied: number | string;
+            /** @default false */
+            canManageRoom: boolean;
+            /** @default false */
+            protectedRoom: boolean;
+            roomName?: null | string;
+            move?: null | components["schemas"]["VoiceDestination"];
+            /** @default false */
+            guest: boolean;
+            /** @default false */
+            canInviteGuests: boolean;
+        };
+        VoteRequest: {
+            /** Format: int32 */
+            choice: number | string;
         };
         WebhookCredential: {
             token: string;

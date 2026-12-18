@@ -41,7 +41,7 @@ export function applyDirect(snapshot: DirectSnapshot, page: components['schemas'
   let cursor = BigInt(snapshot.watermark); let messages = snapshot.messages; const deleted = { ...snapshot.deletedVersions };
   for (const event of page.events) {
     if (BigInt(event.sequence) <= cursor) continue;
-    if (BigInt(event.sequence) !== cursor + 1n || !['message.created', 'message.edited', 'message.deleted', 'contact.changed'].includes(event.kind)) throw new Error('Reload conversation history.');
+    if (BigInt(event.sequence) !== cursor + 1n || !['message.created', 'message.edited', 'message.deleted', 'contact.changed', 'members.changed'].includes(event.kind)) throw new Error('Reload conversation history.');
     if (event.message?.deleted) { deleted[event.message.id] = event.message.version; messages = messages.filter(message => message.id !== event.message!.id); }
     else if (event.message) messages = mergeDirect(messages, [event.message], deleted);
     cursor = BigInt(event.sequence);
@@ -50,3 +50,8 @@ export function applyDirect(snapshot: DirectSnapshot, page: components['schemas'
   if (!page.hasMore && cursor !== BigInt(page.watermark)) throw new Error('Reload conversation history.');
   return { ...snapshot, messages, deletedVersions: deleted, watermark: page.hasMore ? page.nextSequence : page.watermark };
 }
+
+export const createGroup = (name: string, userIds: string[], clientRequestId: string) =>
+  mutateApi<Conversation>(root + '/groups', 'POST', { name, userIds, clientRequestId });
+export const changeGroup = (id: string, userId: string, remove: boolean, clientRequestId: string) =>
+  mutateApi<boolean>(root + '/' + id + '/members', 'POST', { userId, remove, clientRequestId });

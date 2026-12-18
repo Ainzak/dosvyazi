@@ -1,3 +1,4 @@
+import { useGamingMode } from './gamingMode';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Gamepad2, Plus, X } from 'lucide-react';
@@ -13,11 +14,13 @@ const listLabels = { playing: 'Games I play', wanted: 'Want to play' } as const;
 
 function CurrentGame({ activity }: { activity: ActivityCard }) {
   const { t } = useI18n();
+  const { background } = useGamingMode();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
+    if (background) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [background]);
   const match = activity.details;
   const seconds = Math.max(0, Math.floor((now - (match?.startedAt ? match.startedAt * 1000 : Date.parse(activity.startedAt))) / 1000));
   const elapsed = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]

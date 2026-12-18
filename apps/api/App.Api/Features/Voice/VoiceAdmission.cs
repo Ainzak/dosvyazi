@@ -44,7 +44,7 @@ public sealed class VoiceAdmission(AppDbContext db, IOptions<VoiceOptions> optio
         await db.Communities.FromSqlInterpolated($"SELECT * FROM \"Communities\" WHERE \"Id\" = {hint.CommunityId} FOR UPDATE").AnyAsync(ct);
         var lease = await db.VoiceLeases.SingleAsync(l => l.Id == identity, ct);
         var room = await db.VoiceRooms.SingleAsync(r => r.CommunityId == lease.CommunityId && r.ChannelId == lease.ChannelId, ct);
-        var access = await ChannelAccess.VoiceAsync(db, lease.CommunityId, lease.ChannelId, lease.UserId, ct);
+        var access = await VoiceService.RoomAccessAsync(db, lease.CommunityId, lease.ChannelId, lease.UserId, ct);
         if (jwt.ValidTo <= DateTime.UtcNow || jwt.ValidFrom > DateTime.UtcNow.AddSeconds(5) || !lease.Active || lease.ExpiresAt <= DateTimeOffset.UtcNow || room.Status != "Ready" || !room.AdmissionProtected || room.Generation != lease.Generation ||
             !access.Connect || access.Speak != lease.CanSpeak || access.ShareScreen != lease.CanShareScreen || access.UseCamera != lease.CanUseCamera ||
             !await db.Sessions.AnyAsync(s => s.Id == lease.AuthSessionId && s.UserId == lease.UserId && s.RevokedAt == null && s.ExpiresAt > DateTimeOffset.UtcNow && s.User.SecurityStamp == lease.SecurityStamp, ct)) throw Denied();

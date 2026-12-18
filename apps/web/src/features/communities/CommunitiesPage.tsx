@@ -30,7 +30,7 @@ export function AccountGate({ children, returnTo }: { children: (user: UserProfi
   const shared = useSharedRecovery();
   if (session.isPending) return <p role="status">{t("Checking your session…")}</p>;
   if (session.isError && !session.data) return <Recovery error={session.error} retry={() => void session.refetch()} />;
-  if (!session.data) return <section className="about-panel"><h1>{t("A place for your people.")}</h1><p>{t(returnTo ? "Sign in to install the bot." : "Sign in to create a community or join with an invitation.")}</p><Link className="about-link" to="/login" state={returnTo ? { returnTo } : undefined}>{t("Sign in")}</Link></section>;
+  if (!session.data) return <section className="about-panel"><h1>{t("A place for your people.")}</h1><p>{t(returnTo?.startsWith("/voice-guest/") ? "Sign in to join as a guest." : returnTo ? "Sign in to install the bot." : "Sign in to create a community or join with an invitation.")}</p><Link className="about-link" to="/login" state={returnTo ? { returnTo } : undefined}>{t("Sign in")}</Link></section>;
   return <>{session.isError && !shared && <div className="message-error"><p role="alert">{t("Session check interrupted. ")}{t(session.error.message)}</p><button className="secondary-button" onClick={() => void session.refetch()}>{t("Retry session check")}</button></div>}{children(session.data)}</>;
 }
 
@@ -164,7 +164,7 @@ function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId 
   const selectedVoice = data.voiceChannels?.find(c => c.id === (voiceChannelId ?? id));
   if (voiceOnly) return <div className="voice-room-page">
     {community.isError && <p role="alert">{t('Community check interrupted. ')}{t(community.error.message)}</p>}
-    <VoicePanel community={id} name={data.name} user={user.id} canView={!!selectedVoice} channel={voiceChannelId ?? id} channelName={selectedVoice?.name ?? 'Voice room'} focused />
+    <VoicePanel destinations={data.voiceChannels ?? []} community={id} name={data.name} user={user.id} canView={!!selectedVoice} channel={voiceChannelId ?? id} channelName={selectedVoice?.name ?? 'Voice room'} focused />
     <Link className="about-link" to="#community-settings" state={{ communityOverlay: true }}>{t('Community settings')}</Link>
   </div>;
   return <>
@@ -173,7 +173,7 @@ function CommunityView({ id, channelId, user, voiceOnly = false, voiceChannelId 
     <Link className="about-link" to="/communities">{t("← Your communities")}</Link>
     <div className="page-heading"><div><p className="eyebrow">{data.role === 'Owner' ? t("YOUR COMMUNITY") : t("COMMUNITY")}</p><h1>{data.name}</h1><p className="page-description">{data.memberCount} {data.memberCount === 1 ? t("member") : t("members")} · {t(data.role)}</p></div>
       <Link className="secondary-button" to="#community-settings" state={{ communityOverlay: true }}>{t('Community settings')}</Link></div>
-    <VoicePanel community={id} name={data.name} user={user.id} canView={data.canViewVoice} />
+    <VoicePanel destinations={data.voiceChannels ?? []} community={id} name={data.name} user={user.id} canView={data.canViewVoice} />
     </>}<div className="community-workspace">
       {channelId ? data.channels.some(c => c.id === channelId) ? <Channel key={channelId} community={data} channelId={channelId} user={user} /> : <section className="channel-workspace"><h2>{t("Channel unavailable.")}</h2><p>{t("Choose another accessible channel.")}</p></section> : <section className="channel-workspace"><Users size={40} aria-hidden="true" /><h2>{t("Welcome to your community.")}</h2><p>{t("Choose a text channel to see your shared space.")}</p></section>}
     </div>

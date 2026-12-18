@@ -11,3 +11,6 @@ export const endCall = (id: string) => mutateApi<DirectCall>(`${root}/${id}/end`
 export const joinCall = (id: string, clientRequestId: string) => mutateApi<VoiceJoin>(`${root}/${id}/join`, 'POST', { clientRequestId });
 export const callState = async (id: string) => readJson<VoiceState>(await callApi(`${root}/${id}/state`));
 export const heartbeatCall = (id: string, leaseId: string) => mutateApi<boolean>(`${root}/${id}/heartbeat`, 'POST', { leaseId });
+
+export const missedCalls = (signal: AbortSignal) =>
+  callApi(root + '/missed', { signal }).then(readJson<components['schemas']['MissedCallDto'][]>);

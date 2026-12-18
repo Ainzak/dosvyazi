@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize, Minimize, Maximize2, MonitorUp, Video, Volume2, VolumeX } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
-import { voiceHref } from '../../api/voice';
+import { guestHref, voiceHref } from '../../api/voice';
 import { useI18n } from '../../i18n/LocaleContext';
 import type { VoiceClient, VoiceVideo, VoiceSnapshot } from './VoiceClient';
 import { useVideoFullscreen } from './useVideoFullscreen';
@@ -50,7 +50,7 @@ export function VoiceVideoPanel({ state, client }: { state: VoiceSnapshot; clien
   useEffect(() => { if (selected && !focused) trigger.current?.focus(); }, [selected, focused]);
   if (state.status !== 'Connected' || state.videos.length === 0) return null;
   // Away from the call page, watched video shrinks to a corner mini-player that keeps playing.
-  const callPath = state.community ? voiceHref(state.community, state.channel ?? state.community) : state.conversation ? `/messages/${state.conversation}` : null;
+  const callPath = state.community ? (state.guestPage ? guestHref : voiceHref)(state.community, state.channel ?? state.community) : state.conversation ? `/messages/${state.conversation}` : null;
   const away = expanded && !!callPath && pathname !== callPath;
   return <section className={`voice-video-viewer${expanded && focused ? ' is-focused-view' : ''}${away ? ' is-mini-player' : ''}`} aria-label={t('Shared video')} onKeyDown={event => {
     if (event.key !== 'Escape' || !expanded) return;

@@ -12,8 +12,8 @@ namespace App.Api.Features.Navigation;
 
 public sealed record SourceDto(string Kind, string ContainerId, string MessageId, string AuthorId, string AuthorName, string Content, string Href, string? ReplyToId, string[] MentionUserIds, AttachmentDto? Attachment = null);
 public sealed record MentionMember(string Id, string Name);
-public sealed record PreferenceDto(string Mode);
-public sealed record PreferenceRequest(Guid ClientRequestId, [Required] string Mode);
+public sealed record PreferenceDto(string Mode, string DefaultMode, bool Inherited);
+public sealed record PreferenceRequest(Guid ClientRequestId, [Required] string Mode, bool CommunityDefault = false);
 public sealed record BookmarkRequest(Guid ClientRequestId, [Required] string Kind, Guid ContainerId, Guid MessageId, [Required(AllowEmptyStrings = true), StringLength(500)] string Note, [Required] string[] Tags, bool Removed = false);
 public sealed record BookmarkDto(string Id, string Kind, string ContainerId, string MessageId, string Note, string[] Tags, SourceDto? Source);
 public sealed record BookmarkPage(BookmarkDto[] Items, string? Before, bool HasMore);
@@ -64,8 +64,15 @@ public sealed class NavigationService(AppDbContext db, MessageService messages, 
         if (kind == "direct")
         {
             var pair = await db.DirectConversations.AsNoTracking().SingleAsync(c => c.Id == container, ct);
-            var other = pair.LowerUserId == user ? pair.UpperUserId : pair.LowerUserId;
-            if (!await direct.BlockedAsync(pair, ct)) result.Add(new(other.ToString(), await db.Users.Where(u => u.Id == other).Select(u => u.DisplayName).SingleAsync(ct)));
+            if (pair.GroupName != null)
+                result.AddRange(await db.Set<DirectGroupMember>().Where(m => m.ConversationId == container && m.UserId != user &&
+                    (query == null || m.User.DisplayName.ToLower().Contains(query.ToLower())))
+                    .Select(m => new MentionMember(m.UserId.ToString(), m.User.DisplayName)).ToListAsync(ct));
+            else if (!await direct.BlockedAsync(pair, ct))
+            {
+                var other = (pair.LowerUserId == user ? pair.UpperUserId : pair.LowerUserId)!.Value;
+                result.Add(new(other.ToString(), await db.Users.Where(u => u.Id == other).Select(u => u.DisplayName).SingleAsync(ct)));
+            }
         }
         else
         {
@@ -91,16 +98,34 @@ public sealed class NavigationService(AppDbContext db, MessageService messages, 
     }
     public async Task<PreferenceDto> PreferenceAsync(string kind, Guid container, ClaimsPrincipal principal, PreferenceRequest? request, CancellationToken ct)
     {
-        if (request is not null && request.Mode is not "all" and not "mentions" and not "quiet") throw new CommunityFailure(422, "Choose all, mentions or quiet notifications.");
-        await using var tx = await db.Database.BeginTransactionAsync(ct); var user = await direct.SessionAsync(principal, ct); await ScopeAsync(kind, container, user, principal, ct);
-        var apply = request is not null && await CommandAsync(user, request.ClientRequestId, new { action = "preference", kind, container, request.Mode }, ct);
-        var row = await db.ConversationPreferences.SingleOrDefaultAsync(p => p.UserId == user && p.Kind == kind && p.ContainerId == container, ct);
-        if (apply)
+        if (request != null && (request.Mode is not ("all" or "mentions" or "quiet") &&
+            !(kind == "channel" && !request.CommunityDefault && request.Mode == "inherit") ||
+            request.CommunityDefault && kind != "channel"))
+            throw new CommunityFailure(422, "Choose all, mentions or quiet notifications.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var user = await direct.SessionAsync(principal, ct);
+        var community = await ScopeAsync(kind, container, user, principal, ct);
+        var target = request?.CommunityDefault == true ? "default" : kind;
+        var id = target == "default" ? community!.Value : container;
+        if (request != null && await CommandAsync(user, request.ClientRequestId,
+                new { action = "preference", kind = target, container = id, request.Mode }, ct))
         {
-            if (row is null) { row = new() { UserId = user, Kind = kind, ContainerId = container }; db.ConversationPreferences.Add(row); }
-            row.Mode = request!.Mode; await db.SaveChangesAsync(ct);
+            var row = await db.ConversationPreferences.SingleOrDefaultAsync(p => p.UserId == user && p.Kind == target && p.ContainerId == id, ct);
+            if (request.Mode == "inherit")
+            {
+                if (row != null) db.ConversationPreferences.Remove(row);
+            }
+            else if (row == null)
+                db.ConversationPreferences.Add(new() { UserId = user, Kind = target, ContainerId = id, Mode = request.Mode });
+            else row.Mode = request.Mode;
+            await db.SaveChangesAsync(ct);
         }
-        await tx.CommitAsync(ct); return new(row?.Mode ?? (kind == "direct" ? "all" : "mentions"));
+        var settings = await db.ConversationPreferences.AsNoTracking().Where(p => p.UserId == user &&
+            ((p.Kind == kind && p.ContainerId == container) || (p.Kind == "default" && p.ContainerId == community)))
+            .ToDictionaryAsync(p => p.Kind, p => p.Mode, ct);
+        var baseline = community.HasValue ? settings.GetValueOrDefault("default", "mentions") : "all";
+        await tx.CommitAsync(ct);
+        return new(settings.GetValueOrDefault(kind, baseline), baseline, community.HasValue && !settings.ContainsKey(kind));
     }
     public async Task<bool> BookmarkAsync(BookmarkRequest request, ClaimsPrincipal principal, CancellationToken ct)
     {
@@ -161,13 +186,19 @@ public sealed class NavigationService(AppDbContext db, MessageService messages, 
             query = query.Where(n => n.CreatedAt < anchor.CreatedAt || (n.CreatedAt == anchor.CreatedAt && n.Id.CompareTo(anchor.Id) < 0));
         }
         var rows = await query.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id).Take(51).ToArrayAsync(ct);
+        var channels = rows.Where(x => x.Kind == "channel").Select(x => x.ContainerId).Distinct().ToArray();
+        var parents = await db.TextChannels.Where(x => channels.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.CommunityId, ct);
+        var containers = rows.Select(x => x.ContainerId).Concat(parents.Values).Distinct().ToArray();
+        var settings = await db.ConversationPreferences.AsNoTracking().Where(x => x.UserId == user && containers.Contains(x.ContainerId))
+            .ToDictionaryAsync(x => (x.Kind, x.ContainerId), x => x.Mode, ct);
         var items = new List<NoticeDto>();
         foreach (var row in rows.Take(50))
         {
             try
             {
                 var source = await SourceAsync(row.Kind, row.ContainerId, row.MessageId, principal, ct);
-                var mode = await db.ConversationPreferences.AsNoTracking().Where(p => p.UserId == user && p.Kind == row.Kind && p.ContainerId == row.ContainerId).Select(p => p.Mode).SingleOrDefaultAsync(ct) ?? (row.Kind == "direct" ? "all" : "mentions");
+                var baseline = row.Kind == "direct" ? "all" : settings.GetValueOrDefault(("default", parents.GetValueOrDefault(row.ContainerId)), "mentions");
+                var mode = settings.GetValueOrDefault((row.Kind, row.ContainerId), baseline);
                 if (mode == "quiet" || (mode == "mentions" && !row.Mention)) continue;
                 if (row.Kind == "direct" && await db.UserBlocks.AnyAsync(b => (b.UserId == user && b.BlockedUserId.ToString() == source.AuthorId) || (b.BlockedUserId == user && b.UserId.ToString() == source.AuthorId), ct)) continue;
                 items.Add(new(row.Id.ToString(), row.Mention, row.Read, row.CreatedAt, source));

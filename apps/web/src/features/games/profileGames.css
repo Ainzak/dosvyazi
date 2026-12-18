@@ -28,3 +28,7 @@
 .game-check { display: inline-flex; gap: 8px; align-items: center; padding: 4px 0; }
 .profile-games .game-check input { width: auto; min-height: 0; margin: 0; }
 .game-windows-settings summary { cursor: pointer; }
+
+.gaming-options { display: grid; min-width: 0; gap: 10px; padding: 12px; border: 1px solid var(--dv-line); border-radius: 8px; }
+.gaming-options legend { padding-inline: 5px; font-weight: 600; }
+.gaming-options strong { color: var(--dv-accent); font-size: 13px; }

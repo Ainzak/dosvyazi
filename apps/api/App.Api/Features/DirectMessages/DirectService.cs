@@ -14,7 +14,7 @@ using App.Api.Features.Games;
 
 namespace App.Api.Features.DirectMessages;
 
-public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptions<IdentityOptions> identity, GameActivityNotifier games)
+public sealed partial class DirectService(AppDbContext db, AttachmentStore files, IOptions<IdentityOptions> identity, GameActivityNotifier games)
 {
     private static CommunityFailure Missing() => new(404, "Conversation is unavailable.");
     private static string Hash(object value) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
@@ -40,21 +40,36 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
     public async Task<DirectConversation> LockAsync(Guid id, ClaimsPrincipal principal, CancellationToken ct)
     {
         var user = Actor(principal);
-        var pair = await db.DirectConversations.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && (c.LowerUserId == user || c.UpperUserId == user), ct) ?? throw Missing();
-        await LockUsers(pair.LowerUserId, pair.UpperUserId, ct); await SessionAsync(principal, ct);
+        var pair = await Visible(user).SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw Missing();
+        if (pair.GroupName != null)
+        {
+            await LockParticipants([user], ct);
+            await SessionAsync(principal, ct);
+            return await LockGroup(id, user, ct);
+        }
+        await LockUsers(pair.LowerUserId!.Value, pair.UpperUserId!.Value, ct);
+        await SessionAsync(principal, ct);
         return await db.DirectConversations.FromSqlInterpolated($"SELECT * FROM \"DirectConversations\" WHERE \"Id\" = {id} FOR UPDATE").SingleAsync(ct);
     }
     public Task<bool> BlockedAsync(DirectConversation conversation, CancellationToken ct) => db.UserBlocks.AnyAsync(b =>
         (b.UserId == conversation.LowerUserId && b.BlockedUserId == conversation.UpperUserId) || (b.UserId == conversation.UpperUserId && b.BlockedUserId == conversation.LowerUserId), ct);
     private async Task RequireContact(DirectConversation conversation, CancellationToken ct)
     {
-        if (await BlockedAsync(conversation, ct)) throw new CommunityFailure(403, "Contact is unavailable. You can still read earlier messages.");
+        if (conversation.GroupName == null && await BlockedAsync(conversation, ct)) throw new CommunityFailure(403, "Contact is unavailable. You can still read earlier messages.");
     }
     private async Task<DirectConversationDto> Dto(DirectConversation conversation, Guid user, CancellationToken ct)
     {
-        var other = conversation.LowerUserId == user ? conversation.UpperUserId : conversation.LowerUserId;
         var read = await db.DirectReadStates.Where(r => r.ConversationId == conversation.Id && r.UserId == user).Select(r => (long?)r.Sequence).SingleOrDefaultAsync(ct) ?? 0;
         var unread = await db.DirectMessages.CountAsync(m => m.ConversationId == conversation.Id && m.AuthorId != user && !m.Deleted && m.Sequence > read, ct);
+        if (conversation.GroupName != null)
+        {
+            var members = await db.Set<DirectGroupMember>().Where(m => m.ConversationId == conversation.Id)
+                .OrderBy(m => m.JoinedAt).ThenBy(m => m.UserId).Select(m => new DirectParticipant(m.UserId, m.User.DisplayName)).ToArrayAsync(ct);
+            if (!members.Any(m => m.Id == user)) throw Missing();
+            return new(conversation.Id.ToString(), "", conversation.GroupName, Sequence(conversation.Sequence), unread,
+                false, false, conversation.UpdatedAt, new(conversation.GroupOwnerId!.Value, members));
+        }
+        var other = (conversation.LowerUserId == user ? conversation.UpperUserId : conversation.LowerUserId) ?? throw Missing();
         return new(conversation.Id.ToString(), other.ToString(), await db.Users.Where(u => u.Id == other).Select(u => u.DisplayName).SingleAsync(ct), Sequence(conversation.Sequence), unread,
             await db.UserBlocks.AnyAsync(b => b.UserId == user && b.BlockedUserId == other, ct), await BlockedAsync(conversation, ct), conversation.UpdatedAt);
     }
@@ -81,7 +96,7 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
     public async Task<DirectInbox> InboxAsync(ClaimsPrincipal principal, Guid? before, CancellationToken ct)
     {
         var user = await SessionAsync(principal, ct);
-        var query = db.DirectConversations.AsNoTracking().Where(c => c.LowerUserId == user || c.UpperUserId == user);
+        var query = Visible(user);
         if (before.HasValue)
         {
             var anchor = await query.SingleOrDefaultAsync(c => c.Id == before.Value, ct) ?? throw Missing();
@@ -99,18 +114,28 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
     public static DirectMessageDto MessageDto(DirectMessage message) => new(message.Id.ToString(), message.ConversationId.ToString(), message.AuthorId.ToString(), message.Author.DisplayName,
         message.ClientMessageId.ToString(), Sequence(message.Sequence), message.Deleted ? "" : message.Content, message.CreatedAt, Sequence(message.Version), message.UpdatedAt, message.Deleted,
         message.Deleted || message.Attachment is null ? null : new(message.Attachment.Id.ToString(), message.Attachment.Name, message.Attachment.Size, message.Attachment.Kind, message.Attachment.ContentType, message.Attachment.DurationMs, message.Attachment.StickerPackName, message.Attachment.PreviewId != null, message.Attachment.PreviewSize),
-        message.Deleted ? null : message.ReplyToId?.ToString(), message.Deleted ? null : message.MentionUserIds.Select(x => x.ToString()).ToArray());
-    private void Event(DirectConversation conversation, string kind, Guid? message)
+        message.Deleted ? null : message.ReplyToId?.ToString(), message.Deleted ? null : message.MentionUserIds.Select(x => x.ToString()).ToArray(), message.IsPoll && !message.Deleted);
+    internal void Event(DirectConversation conversation, string kind, Guid? message)
     {
         conversation.Sequence = checked(conversation.Sequence + 1); conversation.UpdatedAt = Now();
         db.DirectEvents.Add(new() { Id = Guid.NewGuid(), ConversationId = conversation.Id, Sequence = conversation.Sequence, MessageId = message, Kind = kind, CreatedAt = conversation.UpdatedAt });
     }
     public async Task<DirectMessageDto> SendAsync(Guid id, SendMessageRequest request, ClaimsPrincipal principal, PreparedAttachment? attachment, CancellationToken ct, Guid? stickerId = null)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var conversation = await LockAsync(id, principal, ct);
+        var result = await SendLockedAsync(conversation, Actor(principal), request, ct, null, attachment, stickerId);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    internal async Task<DirectMessageDto> SendLockedAsync(DirectConversation conversation, Guid user, SendMessageRequest request,
+        CancellationToken ct, string? pollHash, PreparedAttachment? attachment = null, Guid? stickerId = null)
+    {
+        var id = conversation.Id;
         var mentions = MessageNavigation.Mentions(request);
         if (request.ClientMessageId == Guid.Empty || request.Content.Length > 4000 || (string.IsNullOrWhiteSpace(request.Content) && attachment is null && stickerId is null) || request.Content.Any(c => char.IsControl(c) && c is not '\r' and not '\n' and not '\t'))
             throw new CommunityFailure(400, "Use a message ID and up to 4000 characters or one attachment.");
-        await using var tx = await db.Database.BeginTransactionAsync(ct); var conversation = await LockAsync(id, principal, ct); var user = Actor(principal);
         await RequireContact(conversation, ct);
         var message = await db.DirectMessages.Include(m => m.Author).Include(m => m.Attachment).SingleOrDefaultAsync(m => m.ConversationId == id && m.AuthorId == user && m.ClientMessageId == request.ClientMessageId, ct);
         if (stickerId.HasValue)
@@ -123,13 +148,13 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
         var hash = Hash(new { request.Content, attachment?.Name, attachment?.Kind, bytes = attachment?.InputHash ?? attachment?.Hash });
         if (attachment?.Kind == "Sticker") hash = Hash(new { request.Content, attachment.Kind, attachment.SourceStickerId, attachment.Hash });
         if (attachment?.PreviewHash is string previewHash) hash = Hash(new { hash, previewHash });
-        hash = MessageNavigation.RequestHash(hash, request, mentions);
+        hash = pollHash ?? MessageNavigation.RequestHash(hash, request, mentions);
         if (message is null)
         {
             if (await db.DirectMessages.CountAsync(m => m.AuthorId == user && m.CreatedAt >= DateTimeOffset.UtcNow.AddMinutes(-1), ct) >= 60)
                 throw new CommunityFailure(429, "Too many direct messages. Try again in a minute.");
             Event(conversation, "message.created", null);
-            message = new() { Id = Guid.NewGuid(), ConversationId = id, AuthorId = user, Author = await db.Users.SingleAsync(u => u.Id == user, ct), ClientMessageId = request.ClientMessageId,
+            message = new() { IsPoll = pollHash != null, Id = Guid.NewGuid(), ConversationId = id, AuthorId = user, Author = await db.Users.SingleAsync(u => u.Id == user, ct), ClientMessageId = request.ClientMessageId,
                 Content = request.Content, RequestHash = hash, Sequence = conversation.Sequence, CreatedAt = conversation.UpdatedAt, ReplyToId = request.ReplyToId, MentionUserIds = mentions };
             await MessageNavigation.DirectAsync(db, conversation, message, ct);
             db.DirectEvents.Local.Single(e => e.ConversationId == id && e.Sequence == conversation.Sequence).MessageId = message.Id;
@@ -145,7 +170,7 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
             await db.SaveChangesAsync(ct);
         }
         else if (message.RequestHash != hash) throw new CommunityFailure(409, "This message ID was already used with different content.");
-        await tx.CommitAsync(ct); return MessageDto(message);
+        return MessageDto(message);
     }
     public async Task<DirectSnapshot> HistoryAsync(Guid id, ClaimsPrincipal principal, string? before, CancellationToken ct)
     {
@@ -178,7 +203,7 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
     public async Task<DirectConversationDto> BlockAsync(Guid id, BlockDirectRequest request, ClaimsPrincipal principal, CancellationToken ct)
     {
         if (request.ClientRequestId == Guid.Empty) throw new CommunityFailure(400, "Use a request ID.");
-        await using var tx = await db.Database.BeginTransactionAsync(ct); var conversation = await LockAsync(id, principal, ct); var user = Actor(principal); var other = conversation.LowerUserId == user ? conversation.UpperUserId : conversation.LowerUserId;
+        await using var tx = await db.Database.BeginTransactionAsync(ct); var conversation = await LockAsync(id, principal, ct); var user = Actor(principal); var other = (conversation.LowerUserId == user ? conversation.UpperUserId : conversation.LowerUserId) ?? throw Missing();
         var hash = Hash(new { action = "block", id, request.Blocked });
         var receipt = await db.DirectCommands.SingleOrDefaultAsync(c => c.UserId == user && c.ClientRequestId == request.ClientRequestId, ct);
         if (receipt is not null && receipt.Hash != hash) throw new CommunityFailure(409, "This request ID was used for another conversation change.");
@@ -204,6 +229,7 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
         await using var tx = await db.Database.BeginTransactionAsync(ct); var conversation = await LockAsync(id, principal, ct); var user = Actor(principal);
         var message = await db.DirectMessages.Include(m => m.Author).Include(m => m.Attachment).SingleOrDefaultAsync(m => m.Id == messageId && m.ConversationId == id, ct) ?? throw Missing();
         if (message.AuthorId != user) throw new CommunityFailure(403, "Only the author can change this direct message.");
+        if (content is not null && message.IsPoll) throw new CommunityFailure(409, "Poll questions cannot be edited.");
         if (content is not null) await RequireContact(conversation, ct);
         var hash = Hash(new { action = content is null ? "delete" : "edit", id, messageId, version, content });
         var receipt = await db.DirectCommands.SingleOrDefaultAsync(c => c.UserId == user && c.ClientRequestId == requestId, ct);
@@ -212,6 +238,7 @@ public sealed class DirectService(AppDbContext db, AttachmentStore files, IOptio
         {
             if (message.Deleted || Sequence(message.Version) != version) throw new CommunityFailure(409, "Message changed. Reload its current version before trying again.");
             message.Content = content ?? ""; message.Deleted = content is null; message.Version = checked(message.Version + 1); message.UpdatedAt = Now();
+            if (message.Deleted && message.IsPoll) await db.Set<ChatPoll>().Where(p => p.Id == message.Id).ExecuteDeleteAsync(ct);
             db.DirectCommands.Add(new() { UserId = user, ClientRequestId = requestId, ConversationId = id, Hash = hash }); Event(conversation, content is null ? "message.deleted" : "message.edited", messageId); await db.SaveChangesAsync(ct);
         }
         await tx.CommitAsync(ct); return MessageDto(message);

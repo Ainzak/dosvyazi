@@ -1,3 +1,4 @@
+import { gamingMode, setGamingMode } from './gamingMode';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../accounts/useSession';
@@ -25,10 +26,26 @@ function Publisher({ user }: { user: string }) {
         if (sessionStorage.getItem(slot) === stored) sessionStorage.removeItem(slot);
         return cache.invalidateQueries({ queryKey: activityKey(user) });
       }).catch(() => { /* An unreachable lease expires after its last renewal. */ });
-      return () => lifetime.abort();
+      if (!settings?.gaming) return () => lifetime.abort();
     }
     const { bindings, hidden, preferred } = settings;
     const rich = settings.rich ?? [];
+    let detected = false;
+    let unavailable = false;
+    function refreshMode(event?: Event) {
+      const background = document.hidden || event?.type === 'blur' || (event?.type !== 'focus' && !document.hasFocus());
+      const options = detected ? settings?.gaming ?? null : null;
+      if (options && background && !gamingMode().background) {
+        for (const kind of ['game-search', 'game-activity', 'game-collection']) {
+          cache.removeQueries({ queryKey: ['private', user, kind], type: 'inactive', fetchStatus: 'idle',
+            predicate: query => query.getObserversCount() === 0 });
+        }
+      }
+      setGamingMode(options, background, unavailable);
+    }
+    window.addEventListener('blur', refreshMode);
+    window.addEventListener('focus', refreshMode);
+    document.addEventListener('visibilitychange', refreshMode);
     const state: PublisherState = { owned: undefined, selected: undefined, nextLease: 0, nextStart: 0 };
     let timer: ReturnType<typeof setTimeout>;
     let rules: Record<string, GameCard> | undefined;
@@ -63,10 +80,25 @@ function Publisher({ user }: { user: string }) {
     }
     async function tick() {
       try {
-        rules ??= { ...Object.fromEntries((await getGameRules(signal)).map(rule => [rule.executable, rule.game])), ...bindings };
+        let names: string[];
+        try {
+          rules ??= { ...Object.fromEntries((await getGameRules(signal)).map(rule => [rule.executable, rule.game])), ...bindings };
+          if (signal.aborted) return;
+          names = await runningExecutables(Object.keys(rules));
+        } catch {
+          if (!signal.aborted && settings?.gaming) {
+            detected = false;
+            unavailable = true;
+            refreshMode();
+          }
+          return;
+        }
+        unavailable = false;
+        const running = new Set(names.map(name => rules![name]?.id).filter((id): id is string => !!id));
         if (signal.aborted) return;
-        const running = new Set((await runningExecutables(Object.keys(rules))).map(name => rules![name]?.id).filter((id): id is string => !!id));
-        if (signal.aborted) return;
+        detected = running.size > 0;
+        refreshMode();
+        if (!settings?.enabled) return;
         if (stored && state.nextLease === 0 && !state.owned) {
           const current = await readOwn();
           if (current?.id === stored) state.owned = current;
@@ -113,7 +145,14 @@ function Publisher({ user }: { user: string }) {
       }
     }
     timer = setTimeout(() => void tick(), 0);
-    return () => { lifetime.abort(); clearTimeout(timer); };
+    return () => {
+      lifetime.abort();
+      clearTimeout(timer);
+      window.removeEventListener('blur', refreshMode);
+      window.removeEventListener('focus', refreshMode);
+      document.removeEventListener('visibilitychange', refreshMode);
+      setGamingMode(null);
+    };
   }, [cache, serialized, user]);
   return null;
 }

@@ -1,3 +1,4 @@
+import { useGamingMode } from './gamingMode';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useI18n } from '../../i18n/LocaleContext';
@@ -11,6 +12,8 @@ export function WindowsGameSettings({ user, activity, recent }: { user: string; 
   const { t } = useI18n();
   const cache = useQueryClient();
   const { settings } = useWindowsGames(user);
+  const mode = useGamingMode();
+  const detecting = !!settings.gaming || settings.enabled;
   const presence = useQuery({ queryKey: ['game-presence-v1'], queryFn: supportsPresence, enabled: hasDesktopBridge(), staleTime: Infinity });
   const available = useQuery({ queryKey: ['windows-game-detection'], queryFn: windowsDetectionAvailable, enabled: hasDesktopBridge(), staleTime: Infinity });
   const rules = useQuery({ queryKey: ['private', user, 'windows-game-rules'], queryFn: ({ signal }) => getGameRules(signal), enabled: !!available.data });
@@ -26,16 +29,35 @@ export function WindowsGameSettings({ user, activity, recent }: { user: string; 
   if (!available.data) return null;
   const games = [...new Map([...(rules.data ?? []).map(rule => rule.game), ...Object.values(settings.bindings)].map(game => [game.id, game])).values()];
   return <details className="game-windows-settings"><summary>{t('Windows game detection')}</summary>
+    <fieldset className="gaming-options">
+      <legend>{t('Gaming mode')}</legend>
+      <label className="game-check"><input type="checkbox" checked={!!settings.gaming} onChange={event => {
+        const enabled = event.target.checked;
+        saveWindowsGames(user, old => ({ ...old, gaming: enabled ? {} : null }));
+      }} />{t('Start automatically when a game is detected')}</label>
+      <p className="field-hint">{t('Reduces background updates and animations. Works with game sharing off. Voice and global shortcuts stay active.')}</p>
+      {settings.gaming && <>
+        <label className="game-check"><input type="checkbox" checked={settings.gaming.quiet ?? true} onChange={event => {
+          const quiet = event.target.checked;
+          saveWindowsGames(user, old => ({ ...old, gaming: { ...old.gaming, quiet } }));
+        }} />{t('Silence other players joining or leaving and hide incoming call banners in the background')}</label>
+        <label className="game-check"><input type="checkbox" checked={settings.gaming.micCues ?? true} onChange={event => {
+          const micCues = event.target.checked;
+          saveWindowsGames(user, old => ({ ...old, gaming: { ...old.gaming, micCues } }));
+        }} />{t('Keep microphone cues when voice sounds are enabled')}</label>
+        <strong role="status">{t(mode.unavailable ? 'Game detection failed. Retrying automatically…' : mode.active ? 'Gaming mode active' : 'Waiting for a recognized game')}</strong>
+      </>}
+    </fieldset>
     <label className="game-check"><input type="checkbox" checked={settings.enabled} onChange={event => {
       const enabled = event.target.checked;
       saveWindowsGames(user, previous => ({ ...previous, enabled }));
       if (!enabled && activity) stop.mutate(activity.id);
     }} />{t('Show my running game')}</label>
     <p className="field-hint">{t('Signed-in users can see your current game. Blocked users cannot see it. Process names stay on this device.')}</p>
-    {settings.enabled && <div className="game-windows-actions">
+    {detecting && <div className="game-windows-actions">
       <button className="secondary-button" type="button" onClick={() => { setBinding(true); inventory.mutate(); }}>{t('Link a running game')}</button>
     </div>}
-    {binding && settings.enabled && <div className="game-picker">
+    {binding && detecting && <div className="game-picker">
       {inventory.isPending && <p role="status">{t('Looking for running programs…')}</p>}
       {inventory.data?.length === 0 && <p>{t('No running programs found.')}</p>}
       {inventory.data && inventory.data.length > 0 && <>

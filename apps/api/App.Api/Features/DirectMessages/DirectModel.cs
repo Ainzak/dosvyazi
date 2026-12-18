@@ -13,7 +13,19 @@ public static class DirectModel
             c.HasOne<AppUser>().WithMany().HasForeignKey(x => x.LowerUserId).OnDelete(DeleteBehavior.Restrict);
             c.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UpperUserId).OnDelete(DeleteBehavior.Restrict);
             c.HasIndex(x => new { x.LowerUserId, x.UpdatedAt }); c.HasIndex(x => new { x.UpperUserId, x.UpdatedAt });
-            c.ToTable(t => t.HasCheckConstraint("CK_DirectConversations_Pair", "\"LowerUserId\" < \"UpperUserId\" AND \"Sequence\" >= 0"));
+            c.Property(x => x.GroupName).HasMaxLength(80);
+            c.HasOne<AppUser>().WithMany().HasForeignKey(x => x.GroupOwnerId).OnDelete(DeleteBehavior.Restrict);
+            c.HasMany(x => x.Members).WithOne().HasForeignKey(x => x.ConversationId);
+            c.ToTable(t => t.HasCheckConstraint("CK_DirectConversations_Pair", """
+                "Sequence" >= 0 AND (
+                    ("GroupName" IS NULL AND "GroupOwnerId" IS NULL AND "LowerUserId" IS NOT NULL AND "UpperUserId" IS NOT NULL AND "LowerUserId" < "UpperUserId")
+                    OR ("GroupName" IS NOT NULL AND "GroupOwnerId" IS NOT NULL AND "LowerUserId" IS NULL AND "UpperUserId" IS NULL))
+                """));
+        });
+        builder.Entity<DirectGroupMember>(m =>
+        {
+            m.HasKey(x => new { x.ConversationId, x.UserId });
+            m.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<DirectMessage>(m =>
         {

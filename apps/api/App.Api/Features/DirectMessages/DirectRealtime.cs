@@ -28,7 +28,7 @@ public sealed class DirectConnections
     }
     public static async Task<bool> Authorized(AppDbContext db, DirectConnection connection, CancellationToken ct) =>
         await db.Sessions.AsNoTracking().AnyAsync(s => s.Id == connection.Session && s.UserId == connection.User && s.RevokedAt == null && s.ExpiresAt > DateTimeOffset.UtcNow && s.User.SecurityStamp == connection.Stamp, ct) &&
-        (connection.Conversation is null || await db.DirectConversations.AnyAsync(c => c.Id == connection.Conversation && (c.LowerUserId == connection.User || c.UpperUserId == connection.User), ct));
+        (connection.Conversation is null || await db.DirectConversations.AnyAsync(c => c.Id == connection.Conversation && (c.LowerUserId == connection.User || c.UpperUserId == connection.User || c.Members.Any(m => m.UserId == connection.User)), ct));
 }
 [Authorize]
 public sealed class DirectHub(AppDbContext db, DirectService service, DirectConnections connections, IOptions<IdentityOptions> identity) : Hub
@@ -62,10 +62,12 @@ public sealed class DirectPublisher(AppDbContext db, DirectConnections connectio
         var conversationId = await db.DirectEvents.Where(e => e.Id == id && e.PublishedAt == null).Select(e => (Guid?)e.ConversationId).SingleOrDefaultAsync(ct); if (conversationId is null) return;
         var pair = await db.DirectConversations.AsNoTracking().SingleAsync(c => c.Id == conversationId, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Users.FromSqlInterpolated($"SELECT * FROM \"AspNetUsers\" WHERE \"Id\" = {pair.LowerUserId} OR \"Id\" = {pair.UpperUserId} ORDER BY \"Id\" FOR UPDATE").ToArrayAsync(ct);
+        if (pair.GroupName == null) await db.Users.FromSqlInterpolated($"SELECT * FROM \"AspNetUsers\" WHERE \"Id\" = {pair.LowerUserId} OR \"Id\" = {pair.UpperUserId} ORDER BY \"Id\" FOR UPDATE").ToArrayAsync(ct);
         await db.DirectConversations.FromSqlInterpolated($"SELECT * FROM \"DirectConversations\" WHERE \"Id\" = {pair.Id} FOR UPDATE").AnyAsync(ct);
         var item = await db.DirectEvents.SingleAsync(e => e.Id == id, ct); if (item.PublishedAt is not null) return;
-        foreach (var connection in connections.All().Where(c => c.User == pair.LowerUserId || c.User == pair.UpperUserId))
+        Guid[] recipients = pair.GroupName == null ? [pair.LowerUserId!.Value, pair.UpperUserId!.Value] :
+            await db.Set<DirectGroupMember>().Where(m => m.ConversationId == pair.Id).Select(m => m.UserId).ToArrayAsync(ct);
+        foreach (var connection in connections.All().Where(c => recipients.Contains(c.User)))
         {
             if (!await DirectConnections.Authorized(db, connection, ct)) { connections.Remove(connection.Id); connection.Abort(); continue; }
             // Hints carry no content or filenames. Every HTTP recovery rechecks participation and session.

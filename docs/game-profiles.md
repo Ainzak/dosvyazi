@@ -4,6 +4,14 @@ The Games section of a profile contains two lists and shows the current game whe
 
 Windows desktop users can enable game detection in this section and link executables to catalog entries. Process names and bindings stay in the local client. The card clears when the process exits or three minutes after the last successful renewal if the client loses its connection. The web client displays the same status.
 
+## Windows gaming mode
+
+Open **Games → Windows game detection** on your own profile. Turn on **Start automatically when a game is detected**. For a game outside the built-in list, select **Link a running game** and match its executable to a game. The setting is off by default and stored locally per account. You can leave **Show my running game** off. Hidden games can still activate local optimizations.
+
+The desktop client checks running games roughly every ten seconds. While a recognized game is running and Dosvyazi is minimized or unfocused, the client pauses interface animations, the microphone meter, game timers and game activity subscriptions. It skips periodic member list refreshes and clears unused game query results. Returning to the window restores live updates. Leaving the last detected game or disabling gaming mode ends these changes.
+
+Quiet mode suppresses other participants’ join and leave sounds while gaming and hides incoming call banners while Dosvyazi is in the background. Calls still ring on the server and can expire before you return. Microphone cues follow the main voice sound setting and can be silenced separately. Voice transport, active streams and global microphone shortcuts keep their normal behavior.
+
 ## Rich Presence for Windows games, mods and companion tools
 
 Anyone can implement this local format in a game, a permitted mod or a helper using the game's supported telemetry. No bot installation, account token, server registration or native library is required. Only publish information the player wants to share. Never include player names, join secrets or chat content. Data is self-reported: any program running as the same Windows user can supply it. Do not rely on presence for authorization or competitive results.

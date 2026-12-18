@@ -235,6 +235,7 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
         if (banned)
         {
             await database.MemberRoles.Where(m => m.CommunityId == id && m.UserId == target).ExecuteDeleteAsync(cancellationToken);
+            await database.Set<VoicePass>().Where(p => p.UserId == target && database.VoiceRooms.Any(r => r.ChannelId == p.ChannelId && r.CommunityId == id)).ExecuteDeleteAsync(cancellationToken);
             await VoiceTransitions.RevokeMemberAsync(database, id, target, cancellationToken, voiceOptions.Value.AdmissionRequired);
             await gatherings.RevokeMember(id, target, cancellationToken);
         }
@@ -263,6 +264,7 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
         {
             member.Status = "Left"; community.PolicyVersion++;
             await database.MemberRoles.Where(m => m.CommunityId == id && m.UserId == target).ExecuteDeleteAsync(ct);
+            await database.Set<VoicePass>().Where(p => p.UserId == target && database.VoiceRooms.Any(r => r.ChannelId == p.ChannelId && r.CommunityId == id)).ExecuteDeleteAsync(ct);
             await VoiceTransitions.RevokeMemberAsync(database, id, target, ct, voiceOptions.Value.AdmissionRequired);
             await gatherings.RevokeMember(id, target, ct);
             CommunityAudit.Add(database, id, user, "member.removed", target);
@@ -292,6 +294,7 @@ public sealed class CommunityService(AppDbContext database, IDataProtectionProvi
         if (member is null || member.Status == "Banned") throw Missing();
         if (member.Status != "Left") { member.Status = "Left"; community.PolicyVersion++; }
         await database.MemberRoles.Where(m => m.CommunityId == id && m.UserId == user).ExecuteDeleteAsync(cancellationToken);
+        await database.Set<VoicePass>().Where(p => p.UserId == user && database.VoiceRooms.Any(r => r.ChannelId == p.ChannelId && r.CommunityId == id)).ExecuteDeleteAsync(cancellationToken);
         await VoiceTransitions.RevokeMemberAsync(database, id, user, cancellationToken, voiceOptions.Value.AdmissionRequired);
         await gatherings.RevokeMember(id, user, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);

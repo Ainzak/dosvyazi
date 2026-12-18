@@ -79,6 +79,9 @@ builder.Services.AddScoped<AdministrationService>();
 builder.Services.AddScoped<App.Api.Features.Threads.ThreadService>();
 builder.Services.AddScoped<App.Api.Features.Forums.ForumService>();
 builder.Services.AddScoped<MessageService>();
+builder.Services.AddScoped<ChatTools>();
+if (builder.Configuration.GetValue("Messages:ScheduleWorkerEnabled", true))
+    builder.Services.AddHostedService<ScheduledMessageWorker>();
 builder.Services.AddScoped<App.Api.Features.Integrations.BotService>();
 builder.Services.AddScoped<App.Api.Features.Integrations.ChangePlanService>();
 builder.Services.AddScoped<App.Api.Features.Integrations.BotCommandService>();

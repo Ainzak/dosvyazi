@@ -656,6 +656,12 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<Guid[]>("Dismissed")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("ARRAY[]::uuid[]");
+
                     b.Property<string>("EndReason")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -667,7 +673,7 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("NextCheckAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("RecipientId")
+                    b.Property<Guid?>("RecipientId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("RingUntil")
@@ -680,7 +686,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ConversationId");
+                    b.HasIndex("ConversationId")
+                        .IsUnique()
+                        .HasFilter("\"RecipientId\" IS NULL AND \"Status\" <> 'Ended'");
 
                     b.HasIndex("CallerId", "ClientRequestId")
                         .IsUnique();
@@ -688,6 +696,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("CallerId", "Status");
 
                     b.HasIndex("Cleaned", "NextCheckAt");
+
+                    b.HasIndex("RecipientId", "CreatedAt")
+                        .HasFilter("\"EndReason\" = 'Missed'");
 
                     b.HasIndex("RecipientId", "Status");
 
@@ -761,7 +772,14 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("LowerUserId")
+                    b.Property<string>("GroupName")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid?>("GroupOwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LowerUserId")
                         .HasColumnType("uuid");
 
                     b.Property<long>("Sequence")
@@ -770,10 +788,12 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UpperUserId")
+                    b.Property<Guid?>("UpperUserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GroupOwnerId");
 
                     b.HasIndex("LowerUserId", "UpdatedAt");
 
@@ -784,7 +804,7 @@ namespace App.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("DirectConversations", t =>
                         {
-                            t.HasCheckConstraint("CK_DirectConversations_Pair", "\"LowerUserId\" < \"UpperUserId\" AND \"Sequence\" >= 0");
+                            t.HasCheckConstraint("CK_DirectConversations_Pair", "\"Sequence\" >= 0 AND (\n    (\"GroupName\" IS NULL AND \"GroupOwnerId\" IS NULL AND \"LowerUserId\" IS NOT NULL AND \"UpperUserId\" IS NOT NULL AND \"LowerUserId\" < \"UpperUserId\")\n    OR (\"GroupName\" IS NOT NULL AND \"GroupOwnerId\" IS NOT NULL AND \"LowerUserId\" IS NULL AND \"UpperUserId\" IS NULL))");
                         });
                 });
 
@@ -827,6 +847,24 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("DirectEvents");
                 });
 
+            modelBuilder.Entity("App.Api.Features.DirectMessages.DirectGroupMember", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ConversationId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DirectGroupMember");
+                });
+
             modelBuilder.Entity("App.Api.Features.DirectMessages.DirectMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -851,6 +889,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPoll")
                         .HasColumnType("boolean");
 
                     b.PrimitiveCollection<Guid[]>("MentionUserIds")
@@ -1953,6 +1994,54 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("App.Api.Features.Messages.ChatPoll", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Choices")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("Closed")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContainerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("PublicVotes")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ChatPoll");
+                });
+
+            modelBuilder.Entity("App.Api.Features.Messages.ChatVote", b =>
+                {
+                    b.Property<Guid>("PollId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Choice")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PollId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ChatVote");
+                });
+
             modelBuilder.Entity("App.Api.Features.Messages.CommunityEmoji", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2027,6 +2116,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPoll")
                         .HasColumnType("boolean");
 
                     b.PrimitiveCollection<Guid[]>("MentionUserIds")
@@ -2219,6 +2311,51 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxEntries");
                 });
 
+            modelBuilder.Entity("App.Api.Features.Messages.ScheduledMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContainerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DueAt")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("AuthorId", "ClientRequestId")
+                        .IsUnique();
+
+                    b.ToTable("ScheduledMessages", (string)null);
+                });
+
             modelBuilder.Entity("App.Api.Features.Navigation.ConversationPreference", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -2238,9 +2375,11 @@ namespace App.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("UserId", "Kind", "ContainerId");
 
+                    b.HasIndex("Kind", "ContainerId", "Mode");
+
                     b.ToTable("ConversationPreferences", t =>
                         {
-                            t.HasCheckConstraint("CK_ConversationPreference_Kind", "\"Kind\" IN ('channel','direct')");
+                            t.HasCheckConstraint("CK_ConversationPreference_Kind", "\"Kind\" IN ('channel','direct','default')");
 
                             t.HasCheckConstraint("CK_ConversationPreference_Mode", "\"Mode\" IN ('all','mentions','quiet')");
                         });
@@ -2580,6 +2719,12 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.Property<long>("Generation")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("MoveTo")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("MoveUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SecurityStamp")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -2603,6 +2748,35 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("VoiceLeases");
                 });
 
+            modelBuilder.Entity("App.Api.Features.Voice.VoicePass", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.HasIndex("ChannelId", "UserId");
+
+                    b.ToTable("VoicePass");
+                });
+
             modelBuilder.Entity("App.Api.Features.Voice.VoiceRoomBinding", b =>
                 {
                     b.Property<Guid>("ChannelId")
@@ -2617,6 +2791,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("AdmissionProtected")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
@@ -3210,8 +3387,7 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("App.Api.Features.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("RecipientId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("App.Api.Features.DirectMessages.DirectCallMember", b =>
@@ -3254,15 +3430,18 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("App.Api.Features.Accounts.AppUser", null)
                         .WithMany()
+                        .HasForeignKey("GroupOwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("App.Api.Features.Accounts.AppUser", null)
+                        .WithMany()
                         .HasForeignKey("LowerUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("App.Api.Features.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UpperUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("App.Api.Features.DirectMessages.DirectEvent", b =>
@@ -3277,6 +3456,23 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("App.Api.Features.DirectMessages.DirectGroupMember", b =>
+                {
+                    b.HasOne("App.Api.Features.DirectMessages.DirectConversation", null)
+                        .WithMany("Members")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("App.Api.Features.Accounts.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("App.Api.Features.DirectMessages.DirectMessage", b =>
@@ -3644,6 +3840,21 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("App.Api.Features.Messages.ChatVote", b =>
+                {
+                    b.HasOne("App.Api.Features.Messages.ChatPoll", null)
+                        .WithMany()
+                        .HasForeignKey("PollId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("App.Api.Features.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("App.Api.Features.Messages.CommunityEmoji", b =>
                 {
                     b.HasOne("App.Api.Features.Communities.Community", null)
@@ -3734,6 +3945,15 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Event");
+                });
+
+            modelBuilder.Entity("App.Api.Features.Messages.ScheduledMessage", b =>
+                {
+                    b.HasOne("App.Api.Features.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("App.Api.Features.Navigation.ConversationPreference", b =>
@@ -3875,6 +4095,15 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("App.Api.Features.Voice.VoicePass", b =>
+                {
+                    b.HasOne("App.Api.Features.Voice.VoiceRoomBinding", null)
+                        .WithMany()
+                        .HasForeignKey("ChannelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("App.Api.Features.Voice.VoiceRoomBinding", b =>
                 {
                     b.HasOne("App.Api.Features.Communities.Community", null)
@@ -3945,6 +4174,11 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Channels");
 
+                    b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("App.Api.Features.DirectMessages.DirectConversation", b =>
+                {
                     b.Navigation("Members");
                 });
 

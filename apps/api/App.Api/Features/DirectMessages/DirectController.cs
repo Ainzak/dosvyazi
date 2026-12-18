@@ -19,6 +19,12 @@ public sealed class DirectController(DirectService service, AppDbContext db, Att
         catch (IOException) { return Problem(statusCode: 503, title: "Attachment storage is unavailable. Try again later."); }
         catch (UnauthorizedAccessException) { return Problem(statusCode: 503, title: "Attachment storage is unavailable. Try again later."); }
     }
+    [HttpPost("groups"), EnableRateLimiting("direct-starts"), RequestSizeLimit(4096)]
+    public Task<ActionResult<DirectConversationDto>> CreateGroup(CreateDirectGroup request, CancellationToken ct) =>
+        Execute(() => service.CreateGroupAsync(request, User, ct), 201);
+    [HttpPost("{conversation:guid}/members"), EnableRateLimiting("direct-starts"), RequestSizeLimit(4096)]
+    public Task<ActionResult<bool>> ChangeGroup(Guid conversation, ChangeDirectGroup request, CancellationToken ct) =>
+        Execute(() => service.ChangeGroupAsync(conversation, request, User, ct));
     [HttpGet]
     public Task<ActionResult<DirectInbox>> Inbox([FromQuery] Guid? before, CancellationToken ct) => Execute(() => service.InboxAsync(User, before, ct));
     [HttpPost("{conversation:guid}/stickers"), EnableRateLimiting("direct-commands"), RequestSizeLimit(32768)]

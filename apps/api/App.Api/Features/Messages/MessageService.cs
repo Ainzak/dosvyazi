@@ -18,7 +18,7 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
         message.Deleted || message.Attachment is null ? null : new(message.Attachment.Id.ToString(), message.Attachment.Name, message.Attachment.Size, message.Attachment.Kind, message.Attachment.ContentType, message.Attachment.DurationMs, message.Attachment.StickerPackName, message.Attachment.PreviewId != null, message.Attachment.PreviewSize),
         ReplyToId: message.Deleted ? null : message.ReplyToId?.ToString(), MentionUserIds: message.Deleted ? null : message.MentionUserIds.Select(x => x.ToString()).ToArray(),
         AuthorKind: message.BotInstallationId.HasValue ? "bot" : "user",
-        Card: message.Deleted || message.BotCardJson == null ? null : JsonSerializer.Deserialize<App.Api.Features.Integrations.BotCard>(message.BotCardJson));
+        Card: message.Deleted || message.BotCardJson == null ? null : JsonSerializer.Deserialize<App.Api.Features.Integrations.BotCard>(message.BotCardJson), IsPoll: message.IsPoll && !message.Deleted);
 
     internal static void EnqueueCreated(AppDbContext db, Message message)
     {
@@ -53,12 +53,22 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
 
     public async Task<MessageDto> SendAsync(Guid community, Guid channel, Guid user, SendMessageRequest request, CancellationToken ct, PreparedAttachment? attachment = null, Guid? stickerId = null)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var textChannel = await LockAuthorizedAsync(community, channel, user, ct);
+        var result = await SendLockedAsync(textChannel, user, request, ct, null, attachment, stickerId);
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    internal async Task<MessageDto> SendLockedAsync(TextChannel textChannel, Guid user, SendMessageRequest request,
+        CancellationToken ct, string? pollHash, PreparedAttachment? attachment = null, Guid? stickerId = null)
+    {
+        var community = textChannel.CommunityId;
+        var channel = textChannel.Id;
         var mentions = MessageNavigation.Mentions(request);
         if (request.ClientMessageId == Guid.Empty || (string.IsNullOrWhiteSpace(request.Content) && attachment is null && stickerId is null) || request.Content.Length > 4000 ||
             request.Content.Any(character => char.IsControl(character) && character is not '\n' and not '\r' and not '\t'))
             throw new CommunityFailure(400, "Use a message ID and 1–4000 characters of text.");
-        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var textChannel = await LockAuthorizedAsync(community, channel, user, ct);
         if (!(await ChannelAccess.ResolveAsync(database, community, textChannel, user, ct)).Send) throw new CommunityFailure(403, "You cannot send messages in this channel.");
         var message = await database.Messages.Include(item => item.Author).Include(item => item.Attachment).Include(item => item.Reactions).SingleOrDefaultAsync(item => item.ChannelId == channel && item.AuthorId == user && item.ClientMessageId == request.ClientMessageId, ct);
         if (stickerId.HasValue)
@@ -72,12 +82,12 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
         if (attachment?.Kind == "Voice") hash = ContentHash(JsonSerializer.Serialize(new { request.Content, attachment.Kind, attachment.InputHash }));
         if (attachment?.Kind == "Sticker") hash = ContentHash(JsonSerializer.Serialize(new { request.Content, attachment.Kind, attachment.SourceStickerId, attachment.Hash }));
         if (attachment?.PreviewHash is string previewHash) hash = ContentHash(JsonSerializer.Serialize(new { hash, previewHash }));
-        hash = MessageNavigation.RequestHash(hash, request, mentions);
+        hash = pollHash ?? MessageNavigation.RequestHash(hash, request, mentions);
         if (message is null)
         {
             var now = DateTimeOffset.UtcNow;
             now = now.AddTicks(-(now.Ticks % 10));
-            message = new Message { Id = Guid.NewGuid(), ChannelId = channel, AuthorId = user, ClientMessageId = request.ClientMessageId,
+            message = new Message { IsPoll = pollHash != null, Id = Guid.NewGuid(), ChannelId = channel, AuthorId = user, ClientMessageId = request.ClientMessageId,
                 Sequence = checked(++textChannel.LastSequence), Content = request.Content, OriginalContentHash = hash, CreatedAt = now,
                 Author = await database.Users.SingleAsync(item => item.Id == user, ct), ReplyToId = request.ReplyToId, MentionUserIds = mentions };
             await MessageNavigation.ChannelAsync(database, textChannel, message, ct);
@@ -99,7 +109,6 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
         }
         else if ((message.OriginalContentHash ?? ContentHash(message.Content)) != hash) throw new CommunityFailure(409, "This message ID was already used with different text.");
         var result = DtoFor(message, user, await ChannelAccess.ResolveAsync(database, community, textChannel, user, ct));
-        await transaction.CommitAsync(ct);
         return result;
     }
 
@@ -163,9 +172,11 @@ public sealed partial class MessageService(AppDbContext database, AttachmentStor
             return new(id.ToString(), prior.ResultVersion.ToString(CultureInfo.InvariantCulture), DtoFor(message, user, access));
         }
         if (message.Deleted || message.Version != version) throw new CommunityFailure(409, "Message changed. Reload its current version before trying again.");
+        if (!delete && message.IsPoll) throw new CommunityFailure(409, "Poll questions cannot be edited.");
         message.OriginalContentHash ??= ContentHash(message.Content);
         message.Content = delete ? "" : content;
         message.Deleted = delete;
+        if (message.Deleted && message.IsPoll) await database.Set<ChatPoll>().Where(p => p.Id == message.Id).ExecuteDeleteAsync(ct);
         message.Version = checked(message.Version + 1);
         message.UpdatedAt = DateTimeOffset.UtcNow;
         message.UpdatedAt = message.UpdatedAt.Value.AddTicks(-(message.UpdatedAt.Value.Ticks % 10));

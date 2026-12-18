@@ -1,4 +1,8 @@
-import { DirectCallButton } from './DirectCallsProvider';
+import { ChatTools, PollCard } from '../messages/ChatTools';
+import { MissedCalls } from './MissedCalls';
+import { targetId } from './targetId';
+import { GroupDialog } from './GroupDialog';
+import { DirectCallButton, GroupCallButton } from './DirectCallsProvider';
 import { HistoryWindowControls } from '../messages/HistoryWindowControls';
 import { ImageSendOptions } from '../messages/ImageSendOptions';
 import { ClipboardImageDraft } from '../messages/ClipboardImageDraft';
@@ -26,13 +30,6 @@ import { BookmarkButton, DraftReferences, FocusedMessage, MentionLabels, Mention
 import { navigationKeys } from '../../api/navigation';
 import type { Member } from '../../api/navigation';
 import type { ReactNode } from 'react';
-
-function targetId(value: string) {
-  const guid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-  if (guid.test(value.trim())) return value.trim();
-  try { const url = new URL(value, location.origin); const id = url.pathname.match(/^\/profiles\/([^/]+)\/?$/)?.[1]; if (url.origin === location.origin && id && guid.test(id)) return id; } catch { /* Validate without navigating to untrusted links. */ }
-  throw new Error('Paste a Dosvyazi profile link or user ID.');
-}
 
 function StartConversation({ user, target }: { user: string; target?: string | undefined }) {
   const { t } = useI18n(); const navigate = useNavigate(); const cache = useQueryClient(); const [profile, setProfile] = useState(target ?? '');
@@ -79,18 +76,20 @@ function DirectWorkspace({ user, id, target }: { user: UserProfile; id?: string 
     window.addEventListener('online', online); window.addEventListener('offline', offline); void start();
     return () => { disposed = true; clearTimeout(timer); window.removeEventListener('online', online); window.removeEventListener('offline', offline); void connection.stop(); };
   }, [cache, user.id, id, retry]);
-  return <section className="direct-page"><h1 className={id ? 'sr-only' : undefined}>{t('Direct messages')}</h1><p className={id ? 'sr-only' : 'field-hint'}>{t('Conversations belong to their two participants. Community owners and moderators cannot access them.')}</p>
+  return <section className="direct-page"><h1 className={id ? 'sr-only' : undefined}>{t('Direct messages')}</h1><p className={id ? 'sr-only' : 'field-hint'}>{t('Only participants can access private conversations.')}</p>
     {updates && <div role="status"><p>{t(updates)}</p><button className="secondary-button" onClick={() => setRetry(value => value + 1)}>{t('Check for new messages')}</button></div>}
     <div className={`direct-workspace${id ? ' has-thread' : ''}`}><aside className="direct-inbox" aria-label={t('Your conversations')}>
       <h2>{t('Your conversations')}</h2>
+      <MissedCalls user={user.id} />
+      <GroupDialog user={user.id} contacts={inbox.data?.conversations ?? []} />
       {inbox.isPending && <p role="status">{t('Loading conversations…')}</p>}
       {inbox.isError && <><p role="alert">{t(inbox.error.message)}</p><button className="secondary-button" onClick={() => void inbox.refetch()}>{t('Try again')}</button></>}
       {inbox.data?.conversations.length === 0 && <p>{t('No conversations yet.')}</p>}
-      <nav aria-label={t('Conversation list')}>{inbox.data?.conversations.map(conversation => <NavLink key={conversation.id} to={`/messages/${conversation.id}`}><span>{conversation.otherName}</span>{Number(conversation.unread) > 0 && <small>{t('{value} unread', { value: Number(conversation.unread) })}</small>}{conversation.contactUnavailable && <small>{t('Contact unavailable')}</small>}</NavLink>)}</nav>
+      <nav aria-label={t('Conversation list')}>{inbox.data?.conversations.map(conversation => <NavLink key={conversation.id} to={`/messages/${conversation.id}`}><span>{conversation.otherName}</span>{conversation.group && <small>{t("Group · {value}", { value: conversation.group.members.length })}</small>}{Number(conversation.unread) > 0 && <small>{t('{value} unread', { value: Number(conversation.unread) })}</small>}{conversation.contactUnavailable && <small>{t('Contact unavailable')}</small>}</NavLink>)}</nav>
       {before && <button className="secondary-button" onClick={() => setBefore(undefined)}>{t('Recent conversations')}</button>}
       {inbox.data?.hasMore && <button className="secondary-button" onClick={() => setBefore(inbox.data!.before ?? undefined)}>{t('Older conversations')}</button>}
       <StartConversation key={`${user.id}:${target ?? ''}`} user={user.id} target={target} />
-    </aside>{id ? <DirectThread key={`${user.id}:${id}`} user={user} id={id} /> : <section className="about-panel"><h2>{t('Choose a conversation')}</h2><p>{t('Start from a profile or open an existing conversation.')}</p></section>}</div></section>;
+    </aside>{id ? <DirectThread key={`${user.id}:${id}`} user={user} id={id} contacts={inbox.data?.conversations ?? []} /> : <section className="about-panel"><h2>{t('Choose a conversation')}</h2><p>{t('Start from a profile or open an existing conversation.')}</p></section>}</div></section>;
 }
 
 function DirectActions({ message, id, refresh, editable, mine, navigation }: { message: api.DirectMessage; id: string; refresh: () => void; editable: boolean; mine: boolean; navigation: ReactNode }) {
@@ -107,7 +106,7 @@ function DirectActions({ message, id, refresh, editable, mine, navigation }: { m
   </div>;
 }
 
-function DirectThread({ user, id }: { user: UserProfile; id: string }) {
+function DirectThread({ user, id, contacts }: { user: UserProfile; id: string; contacts: api.Conversation[] }) {
   const { t, locale } = useI18n(); const cache = useQueryClient(); const keys = api.directKeys(user.id); const key = [...keys, id, 'messages'];
   const scope = { kind: 'direct' as const, container: id, user: user.id };
   const [reply, setReply] = useState<{ id: string; authorName: string } | null>(null); const [mentions, setMentions] = useState<Member[]>([]);
@@ -162,12 +161,13 @@ function DirectThread({ user, id }: { user: UserProfile; id: string }) {
   }, [feed.data, send.isPending, send.isError]);
   if ([details.error, feed.error].some(error => error instanceof ApiError && [401, 403, 404].includes(error.status))) return <section className="about-panel"><h2>{t('Conversation is unavailable.')}</h2><p>{t('Sign in again or choose another conversation.')}</p></section>;
   const allowed = !!details.data && !details.data.contactUnavailable;
-  return <section className="direct-thread" aria-label={t('Direct conversation')}><header><Link className="direct-back icon-button" to="/messages" aria-label={t('Back to conversations')} title={t('Back to conversations')}><ArrowLeft size={20} aria-hidden="true" /></Link><h2>{details.data?.otherName ?? t('Loading conversation…')}</h2>{details.data && <Link to={`/profiles/${details.data.otherUserId}`}>{t('View profile')}</Link>}<DirectCallButton conversation={id} disabled={!allowed} /></header>
+  return <section className="direct-thread" aria-label={t('Direct conversation')}><header><Link className="direct-back icon-button" to="/messages" aria-label={t('Back to conversations')} title={t('Back to conversations')}><ArrowLeft size={20} aria-hidden="true" /></Link><h2>{details.data?.otherName ?? t('Loading conversation…')}</h2>{details.data?.group ? <GroupDialog user={user.id} contacts={contacts} conversation={details.data} /> : details.data && <><Link to={`/profiles/${details.data.otherUserId}`}>{t('View profile')}</Link><DirectCallButton conversation={id} disabled={!allowed} /></>}</header>
+    {details.data?.group && <GroupCallButton conversation={id} />}
     {details.isError && <p role="alert">{t(details.error.message)}</p>}
     {details.data && <><NotificationPreference scope={scope} /><FocusedMessage scope={scope} /></>}
     {details.data && <div className="direct-controls"><p>{t('{value} unread', { value: Number(details.data.unread) })}</p><button className="secondary-button" disabled={read.isPending || !feed.data} onClick={() => read.mutate(feed.data!.watermark)}>{t('Mark as read')}</button>
-      <button className="secondary-button" disabled={block.isPending} onClick={() => block.mutate(!details.data!.blockedByMe)}>{t(details.data.blockedByMe ? 'Unblock direct contact' : 'Block direct contact')}</button></div>}
-    <p className="field-hint">{t('Blocking prevents messages and attachments in both directions. Earlier history remains available.')}</p>
+      {!details.data.group && <button className="secondary-button" disabled={block.isPending} onClick={() => block.mutate(!details.data!.blockedByMe)}>{t(details.data.blockedByMe ? 'Unblock direct contact' : 'Block direct contact')}</button>}</div>}
+    {details.data && !details.data.group && <p className="field-hint">{t('Blocking prevents messages and attachments in both directions. Earlier history remains available.')}</p>}
     {[read.error, block.error].map((error, index) => error && <p key={index} role="alert">{t(error.message)}</p>)}
     {details.data?.contactUnavailable && <p role="status">{t('Contact is unavailable. You can still read earlier messages.')}</p>}
     {feed.isPending && <p role="status">{t('Loading messages…')}</p>}{feed.isError && <><p role="alert">{t(feed.error.message)}</p><button className="secondary-button" onClick={() => void feed.refetch()}>{t('Retry history')}</button></>}
@@ -176,15 +176,18 @@ function DirectThread({ user, id }: { user: UserProfile; id: string }) {
     <HistoryWindowControls window={historyWindow} move={(action, latest = false) => { follow.current = latest; action(); requestAnimationFrame(() => { if (list.current) list.current.scrollTop = latest ? list.current.scrollHeight : 0; }); }} />
     <ol ref={list} className="message-list" aria-label={t('Direct messages')} onScroll={event => { const element = event.currentTarget; follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 64; }}>
       {historyWindow.messages.map((message, index) => <li aria-posinset={historyWindow.startIndex + index + 1} aria-setsize={historyWindow.total} className="message-row" key={message.id} data-message-id={message.id}><MessageAvatar name={message.authorName} user={message.authorId} /><div className="message-body"><div className="message-meta"><Link to={`/profiles/${message.authorId}`}><strong>{message.authorName}</strong></Link><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div>{message.replyToId && <ReplyReference scope={scope} message={message.replyToId} />}<MentionLabels user={user.id} users={message.mentionUserIds} /><p className="direct-message-content">{message.content}</p>
+      {message.isPoll && <PollCard scope={scope} id={message.id} version={message.version} canVote={allowed} />}
         {message.attachment && <>{message.attachment.kind === 'Voice' && <VoiceMessagePlayer url={api.attachmentUrl(id, message.attachment.id)} duration={Number(message.attachment.durationMs)} />}<AttachmentDownload attachment={message.attachment} url={api.attachmentUrl(id, message.attachment.id)} /></>}
-        {message.updatedAt && <small>{t('Edited')}</small>}<DirectActions message={message} id={id} refresh={refresh} editable={allowed && message.authorId === user.id} mine={message.authorId === user.id} navigation={<>{allowed && <button type="button" className="secondary-button" disabled={send.isPending} onClick={event => { setReply({ id: message.id, authorName: message.authorName }); event.currentTarget.closest('details')?.removeAttribute('open'); document.getElementById('direct-content')?.focus(); }}>{t('Reply')}</button>}<BookmarkButton scope={scope} message={message.id} /></>} />
+        {message.updatedAt && <small>{t('Edited')}</small>}<DirectActions message={message} id={id} refresh={refresh} editable={allowed && !message.isPoll && message.authorId === user.id} mine={message.authorId === user.id} navigation={<>{allowed && <button type="button" className="secondary-button" disabled={send.isPending} onClick={event => { setReply({ id: message.id, authorName: message.authorName }); event.currentTarget.closest('details')?.removeAttribute('open'); document.getElementById('direct-content')?.focus(); }}>{t('Reply')}</button>}<BookmarkButton scope={scope} message={message.id} /></>} />
       </div></li>)}
       {(send.isPending || send.isError) && !request.current.confirmed && !feed.data?.messages.some(message => message.authorId === user.id && message.clientMessageId === request.current.id) && <li className="pending-message"><strong>{user.displayName}</strong><p>{send.variables}</p><span>{t(send.isPending ? 'Sending…' : 'Not confirmed. Retry with the same text.')}</span></li>}
     </ol>
     {allowed && <form className="message-composer" onSubmit={event => { event.preventDefault(); if (!recording && !imageProcessing && !send.isPending && !fileError && (draft.trim() || file || sticker)) send.mutate(draft); }}><DraftReferences reply={reply} mentions={mentions} clearReply={() => setReply(null)} removeMention={member => setMentions(values => values.filter(v => v.id !== member))} disabled={send.isPending} /><label className="sr-only" htmlFor="direct-content">{t('Direct message')}</label><div className="composer-input-row"><textarea aria-describedby="direct-content-help" onKeyDown={sendOnEnter} onPaste={paste.onPaste} id="direct-content" value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} required={!file && !sticker} disabled={send.isPending} rows={2} placeholder={t('Write a direct message…')} /><div className="composer-inline-tools">
       <MentionPicker scope={scope} selected={mentions} change={setMentions} disabled={send.isPending || recording} />
       <StickerPicker compact user={user.id} selected={sticker} disabled={send.isPending || recording} pick={next => { setSticker(next); if (next) clearFile(); }} />
-      <ComposerTools recording={recording}><VoiceRecorder file={voice ? file : null} disabled={send.isPending || !!sticker || (!!file && !voice)} busy={setRecording} ready={next => { clearFile(); setFile(next); setSticker(null); setVoice(!!next); }} />
+      <ComposerTools recording={recording}>
+        {details.data?.group && <ChatTools scope={scope} draft={draft} clear={value => setDraft(current => current === value ? "" : current)} disabled={send.isPending || recording} refresh={refresh} />}
+        <VoiceRecorder file={voice ? file : null} disabled={send.isPending || !!sticker || (!!file && !voice)} busy={setRecording} ready={next => { clearFile(); setFile(next); setSticker(null); setVoice(!!next); }} />
       <label htmlFor="direct-file">{t('Attach a file')}</label><input ref={fileInput} id="direct-file" type="file" accept=".txt,.png,.jpg,.jpeg,.gif,.pdf" disabled={send.isPending || recording || voice} onChange={event => { paste.reset(); selectFile(event.currentTarget.files?.[0] ?? null); }} />
       {!voice && !paste.pasted && (file || fileError) && <button type="button" className="secondary-button" disabled={send.isPending} onClick={clearFile}>{t('Remove selected file')}</button>}
       </ComposerTools><button className="primary-button composer-send" aria-label={t(send.isPending ? 'Sending…' : send.isError ? 'Retry send' : 'Send direct message')} title={t(send.isPending ? 'Sending…' : send.isError ? 'Retry send' : 'Send direct message')} disabled={send.isPending || recording || imageProcessing || !!fileError || (!draft.trim() && !file && !sticker)}><SendHorizontal size={19} aria-hidden="true" /></button></div></div><StickerSelection selected={sticker} disabled={send.isPending || recording} remove={() => setSticker(null)} />

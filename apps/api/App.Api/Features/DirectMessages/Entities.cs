@@ -5,13 +5,17 @@ namespace App.Api.Features.DirectMessages;
 public sealed class DirectConversation
 {
     public Guid Id { get; set; }
-    public Guid LowerUserId { get; set; }
-    public Guid UpperUserId { get; set; }
+    public Guid? LowerUserId { get; set; }
+    public Guid? UpperUserId { get; set; }
+    public string? GroupName { get; set; }
+    public Guid? GroupOwnerId { get; set; }
+    public List<DirectGroupMember> Members { get; set; } = [];
     public long Sequence { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
 public sealed class DirectMessage
 {
+    public bool IsPoll { get; set; }
     public Guid? ReplyToId { get; set; }
     public Guid[] MentionUserIds { get; set; } = [];
     public Guid Id { get; set; }
@@ -73,4 +77,12 @@ public sealed class DirectCommand
     public Guid ClientRequestId { get; set; }
     public Guid ConversationId { get; set; }
     public string Hash { get; set; } = "";
+}
+
+public sealed class DirectGroupMember
+{
+    public Guid ConversationId { get; set; }
+    public Guid UserId { get; set; }
+    public AppUser User { get; set; } = null!;
+    public DateTimeOffset JoinedAt { get; set; }
 }

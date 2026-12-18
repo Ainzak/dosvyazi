@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace App.Api.Features.Voice;
 
-public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, IOptions<VoiceOptions> options,
+public sealed partial class VoiceService(AppDbContext database, IVoiceGateway gateway, IOptions<VoiceOptions> options,
     IOptions<IdentityOptions> identityOptions, IDataProtectionProvider protection)
 {
     private readonly IDataProtector tokens = protection.CreateProtector("Dosvyazi.VoiceGrants.v1");
@@ -29,11 +29,17 @@ public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, I
         return (user, session, stamp);
     }
 
+    private async Task LockAsync(Guid community, CancellationToken ct)
+    {
+        if (!await database.Communities.FromSqlInterpolated($"SELECT * FROM \"Communities\" WHERE \"Id\" = {community} FOR UPDATE").AnyAsync(ct)) throw Missing();
+    }
+
     private async Task<EffectiveChannelAccess> AuthorizeAsync(Guid community, Guid user, CancellationToken ct, bool connect = false, Guid? channelId = null)
     {
-        if (!await database.Communities.FromSqlInterpolated($"SELECT * FROM \"Communities\" WHERE \"Id\" = {community} FOR UPDATE").AnyAsync(ct) ||
-            !await database.Memberships.AnyAsync(item => item.CommunityId == community && item.UserId == user && item.Status == "Active", ct)) throw Missing();
-        var access = await ChannelAccess.VoiceAsync(database, community, channelId ?? community, user, ct);
+        await LockAsync(community, ct);
+        var access = options.Value.AdmissionRequired
+            ? await RoomAccessAsync(database, community, channelId ?? community, user, ct)
+            : await ChannelAccess.VoiceAsync(database, community, channelId ?? community, user, ct);
         if (!access.View) throw Missing();
         if (connect && !access.Connect) throw new CommunityFailure(403, "ConnectVoice is denied.");
         return access;
@@ -50,7 +56,7 @@ public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, I
         var access = await AuthorizeAsync(community, userId, ct, true, channelId);
         var session = await SessionAsync(principal, ct);
         if (await database.Set<App.Api.Features.DirectMessages.DirectCall>().AnyAsync(c =>
-            c.CallerId == userId && c.Status != "Ended" || c.RecipientId == userId && c.Status == "Active", ct))
+            c.Status != "Ended" && database.Set<App.Api.Features.DirectMessages.DirectCallMember>().Any(m => m.CallId == c.Id && m.UserId == userId), ct))
             throw new CommunityFailure(409, "End your personal call before joining a voice channel.");
         var room = await database.VoiceRooms.SingleOrDefaultAsync(item => item.CommunityId == community && item.ChannelId == (channelId ?? community), ct);
         if (room is null)
@@ -81,7 +87,10 @@ public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, I
             throw new CommunityFailure(409, "The previous voice session is closing. Try again shortly.");
         if (lease is null)
         {
-            if (await database.VoiceLeases.CountAsync(item => item.CommunityId == community && item.ChannelId == (channelId ?? community) && item.Active, ct) >= 16)
+            var reservation = await database.VoiceLeases.FirstOrDefaultAsync(l => l.MoveTo == room.ChannelId && l.UserId == userId &&
+                l.AuthSessionId == session.Session && l.MoveUntil > DateTimeOffset.UtcNow, ct);
+            if (reservation != null) reservation.MoveUntil = null;
+            else if (await OccupiedAsync(room.ChannelId, ct) >= room.Capacity)
                 throw new CommunityFailure(409, "This voice room is full.");
             lease = new VoiceLease { Id = Guid.NewGuid(), UserId = userId, CommunityId = community, ChannelId = channelId ?? community,
                 AuthSessionId = session.Session, SecurityStamp = session.Stamp, Generation = room.Generation };
@@ -157,6 +166,17 @@ public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, I
         if (room is null) return new("Ready", "1", null, null, false, null, [], access.Connect, access.Speak, access.Has(ChannelAccess.ModerateVoice), access.VoiceDeniedBy, CanShareScreen: access.ShareScreen, CanUseCamera: access.UseCamera);
         var mine = await database.VoiceLeases.Where(item => item.UserId == session.User && item.AuthSessionId == session.Session &&
             item.CommunityId == community && item.ChannelId == (channelId ?? community) && item.Active && item.Generation == room.Generation && item.ExpiresAt > DateTimeOffset.UtcNow).Select(item => (Guid?)item.Id).SingleOrDefaultAsync(ct);
+        VoiceDestination? move = null;
+        if (disconnected)
+        {
+            var destination = await database.VoiceLeases.Where(l => l.Id == leaseId && l.MoveUntil > DateTimeOffset.UtcNow)
+                .Select(l => l.MoveTo).SingleOrDefaultAsync(ct);
+            if (destination is Guid to && (await RoomAccessAsync(database, community, to, session.User, ct)).Connect)
+                move = await database.VoiceRooms.Where(r => r.CommunityId == community && r.ChannelId == to)
+                    .Select(r => new VoiceDestination(r.ChannelId, r.Name)).SingleOrDefaultAsync(ct);
+        }
+        var occupied = await OccupiedAsync(room.ChannelId, ct);
+        var guest = !await database.Memberships.AnyAsync(m => m.UserId == session.User && m.CommunityId == community && m.Status == "Active", ct);
         var participants = Array.Empty<VoiceMemberDto>();
         var unavailable = room.ControlUnavailable;
         if (room.Status == "Ready")
@@ -174,7 +194,8 @@ public sealed class VoiceService(AppDbContext database, IVoiceGateway gateway, I
         await transaction.CommitAsync(ct);
         return new(room.Status, room.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture), room.OperationId?.ToString(), room.CompletedAt,
             unavailable, mine?.ToString(), participants, access.Connect, access.Speak, access.Has(ChannelAccess.ModerateVoice), access.VoiceDeniedBy, disconnected, access.ShareScreen, access.UseCamera,
-            mine.HasValue && mine == leaseId && room.GatheringId.HasValue && room.TemporaryEndsAt < DateTimeOffset.MaxValue ? room.TemporaryEndsAt : null);
+            mine.HasValue && mine == leaseId && room.GatheringId.HasValue && room.TemporaryEndsAt < DateTimeOffset.MaxValue ? room.TemporaryEndsAt : null,
+            room.Capacity, occupied, room.TemporaryEndsAt == null && access.Has(ChannelAccess.ManageChannels), Protected(room), room.Name, move, guest, Protected(room) && Manager(access));
     }
 
     public async Task<bool> DisconnectAsync(Guid community, VoiceLeaseRequest request, ClaimsPrincipal principal, CancellationToken ct, Guid? channelId = null)

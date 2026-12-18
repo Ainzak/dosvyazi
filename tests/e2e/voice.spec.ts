@@ -1,4 +1,4 @@
-import { communitySection, createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted, closeSettings } from './workspace-navigation';
+import { openWorkspaceNavigation, communitySection, createInvitation, changeLanguage, audioSettings, communityOverview, joinVoice, workspaceLink, viewVoiceChannel, preferJoinMuted, closeSettings } from './workspace-navigation';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -508,3 +508,70 @@ for (const [failure, message] of [
     await closeSettings(page); await page.getByRole('button', { name: 'Leave voice', exact: true }).click();
   });
 }
+
+test('voice seat limit and single-use guest link', async ({ page, browser }) => {
+  await register(page, 'Channel owner');
+  await create(page);
+  await viewVoiceChannel(page);
+  await page.getByText('Voice channel settings', { exact: true }).click();
+  await page.getByLabel('Seat limit').selectOption('2');
+  await expect(page.getByText('Seats taken · 0 / 2')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (process.env.Voice__AdmissionRequired !== 'true') {
+    await expect(page.getByText('Create guest link')).toHaveCount(0);
+    return;
+  }
+  await page.getByText('Create guest link').click();
+  const link = await page.getByLabel('Guest link', { exact: true }).inputValue();
+  const guest = await browser.newPage({ viewport: page.viewportSize()!, permissions: ['microphone'] });
+  try {
+    await guest.goto(link);
+    await guest.locator('a[href="/login"]').click();
+    await guest.getByRole('link', { name: 'Create an account' }).click();
+    await guest.getByLabel('Display name', { exact: true }).fill('Voice guest');
+    await guest.getByLabel('Email address', { exact: true }).fill(crypto.randomUUID() + '@example.test');
+    await guest.getByLabel('Password', { exact: true }).fill('Synthetic voice browser 42');
+    await guest.getByRole('button', { name: 'Create account', exact: true }).click();
+    await guest.getByRole('button', { name: 'Accept invitation' }).click();
+    await expect(guest.getByText('Seats taken · 0 / 2')).toBeVisible();
+    await expect(guest.getByText('Voice channel settings')).toHaveCount(0);
+    await guest.getByRole('button', { name: 'Join voice', exact: true }).click();
+    await expect(guest.getByText(/Connected ·/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Revoke access' }).click();
+    await expect(guest.getByRole('button', { name: 'Retry voice check' })).toBeVisible({ timeout: 20000 });
+  } finally { await guest.close(); }
+});
+
+test('voice moderator moves one speaker muted while the other stays connected', async ({ page, browser }) => {
+  test.skip(process.env.Voice__AdmissionRequired !== 'true', 'Protected admission required');
+  test.setTimeout(90000);
+  await register(page, 'Voice owner'); await create(page);
+  await communityOverview(page); const code = await createInvitation(page);
+  await openWorkspaceNavigation(page);
+  await page.getByRole('button', { name: 'Create voice channel', exact: true }).click();
+  const creation = page.getByRole('dialog', { name: 'Create voice channel', exact: true });
+  await creation.getByLabel('Channel name', { exact: true }).fill('Squad');
+  await creation.getByRole('button', { name: 'Create voice channel', exact: true }).click();
+  await expect(page).toHaveURL(/\/voice\//);
+  await viewVoiceChannel(page);
+  await joinVoice(page);
+  const peer = await browser.newPage({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()!, permissions: ['microphone'] });
+  try {
+    await register(peer, 'Squad peer'); await peer.goto('/communities');
+    await peer.getByLabel('Invitation code', { exact: true }).fill(code);
+    await peer.getByRole('button', { name: 'Join community', exact: true }).click();
+    await viewVoiceChannel(peer); await joinVoice(peer); await closeSettings(peer);
+    await peer.getByRole('button', { name: 'Enable microphone', exact: true }).click();
+    await expect.poll(() => receivedEnergy(page), { timeout: 15000 }).toBeGreaterThan(0.001);
+    const rejoins: string[] = [];
+    page.on('request', req => { if (req.url().endsWith('/voice/join')) rejoins.push(req.url()); });
+    await page.getByLabel('Move Squad peer to').selectOption({ label: 'Squad' });
+    await page.getByRole('button', { name: 'Move muted' }).click();
+    const dock = peer.getByRole('region', { name: 'Voice controls' });
+    await expect(dock).toContainText('Squad', { timeout: 20000 });
+    await expect(dock).toContainText('Connected · Muted', { timeout: 15000 });
+    await expect(peer.getByRole('heading', { name: 'Squad', exact: true })).toBeVisible();
+    await expect(page.getByText('Seats taken · 1 / 16')).toBeVisible();
+    expect(rejoins).toHaveLength(0);
+  } finally { await peer.close(); }
+});

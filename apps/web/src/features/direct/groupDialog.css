@@ -1,0 +1,27 @@
+.group-trigger { display: inline-flex; gap: 8px; align-items: center; }
+.direct-inbox .group-trigger { width: 100%; justify-content: center; margin-bottom: 12px; }
+dialog.dm-group { width: min(460px, calc(100vw - 28px)); max-height: 85dvh; padding: 0; border: 1px solid var(--dv-line); border-radius: 16px; background: var(--dv-sidebar); color: inherit; }
+.dm-group::backdrop { background: rgb(0 0 0 / 65%); }
+.dm-group section { display: grid; gap: 14px; padding: 20px; overflow-wrap: anywhere; }
+.dm-group :is(header, form, li) { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.dm-group :is(h2, p, ul) { margin: 0; padding: 0; }
+.dm-group :is(p, small) { color: var(--dv-muted); font-size: 13px; }
+.dm-group ul, .dm-group label { display: grid; gap: 8px; min-width: 0; }
+.dm-group label { flex: 1; }
+.dm-group form { align-items: end; }
+.dm-group input { padding: 10px; background: var(--dv-raised); color: inherit; border: 1px solid var(--dv-line); border-radius: 8px; min-width: 0; width: 100%; }
+.dm-group :is(ul:empty, p:empty) { display: none; }
+.dm-group li a { color: var(--dv-accent); min-width: 0; }
+.dm-group li button { margin-left: auto; flex-shrink: 0; }
+.group-recent { display: flex; flex-wrap: wrap; gap: 6px; max-height: 145px; overflow: auto; }
+
+.direct-thread > .group-trigger { align-self: flex-start; margin-bottom: 8px; }
+.group-call-active { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-height: 22dvh; overflow: auto; flex-shrink: 0; margin-bottom: 8px; }
+.group-call-active span { font-size: 13px; overflow-wrap: anywhere; }
+.group-call-active span:first-child, .group-call-active .speaking { color: var(--dv-accent); font-weight: 600; }
+.group-call-active button { margin-left: auto; }
+.direct-missed { margin-bottom: 12px; }
+.direct-missed summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.direct-missed a { display: grid; gap: 4px; padding-block: 8px; color: var(--dv-accent); overflow-wrap: anywhere; }
+.direct-missed time { font-size: 12px; color: var(--dv-muted); }
+.direct-missed nav { max-height: 32dvh; overflow: auto; }

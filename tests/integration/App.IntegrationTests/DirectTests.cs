@@ -17,6 +17,102 @@ namespace App.IntegrationTests;
 [Trait("Category", "PostgreSQL")]
 public sealed class DirectTests(AccountsDatabase storage) : IClassFixture<AccountsDatabase>
 {
+    [Fact]
+    public async Task ChatTools_require_group_membership_and_keep_votes_and_schedules_private()
+    {
+        await using var host = Factory();
+        using var owner = host.CreateClient(); using var a = host.CreateClient();
+        using var b = host.CreateClient(); using var outsider = host.CreateClient();
+        await Register(owner); await Register(outsider);
+        var first = await Register(a); var second = await Register(b);
+        var pair = await Start(owner, first.Id);
+        var poll = new CreatePollRequest(Guid.NewGuid(), "Where?", ["Here", "There"], false);
+        var schedule = new ScheduleRequest(Guid.NewGuid(), "Reminder", DateTimeOffset.UtcNow.AddHours(1));
+        const string prefix = "/api/v1/chat-tools/groups/";
+        Assert.Equal(HttpStatusCode.NotFound, (await Command(owner, prefix + pair.Id + "/polls", poll)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Command(owner, prefix + pair.Id + "/scheduled", schedule)).StatusCode);
+        var request = new CreateDirectGroup(Guid.NewGuid(), "Squad", [Guid.Parse(first.Id), Guid.Parse(second.Id)]);
+        var group = (await (await Command(owner, Root + "/groups", request)).Content.ReadFromJsonAsync<DirectConversationDto>())!;
+        var path = prefix + group.Id;
+        var id = await (await Command(owner, path + "/polls", poll)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Guid>();
+        Assert.Equal(id, await (await Command(owner, path + "/polls", poll)).Content.ReadFromJsonAsync<Guid>());
+        var url = path + "/polls/" + id;
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Command(a, url + "/close")).StatusCode);
+        foreach (var choice in new[] { 0, 0, 1 })
+            (await Command(a, url + "/vote", new VoteRequest(choice), "PUT")).EnsureSuccessStatusCode();
+        var results = (await owner.GetFromJsonAsync<PollResult>(url))!;
+        Assert.Null(results.Voters); Assert.Null(results.Mine); Assert.Equal(new[] { 0, 1 }, results.Counts);
+        Assert.Equal(1, (await a.GetFromJsonAsync<PollResult>(url))!.Mine);
+        (await Command(owner, url + "/close")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await Command(b, url + "/vote", new VoteRequest(0), "PUT")).StatusCode);
+        var list = path + "/scheduled";
+        var item = (await (await Command(a, list, schedule)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ScheduledItem>())!;
+        Assert.Equal(item.Id, (await (await Command(a, list, schedule)).Content.ReadFromJsonAsync<ScheduledItem>())!.Id);
+        Assert.Empty((await owner.GetFromJsonAsync<ScheduledItem[]>(list))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await Command(owner, list + "/" + item.Id, null, "DELETE")).StatusCode);
+        (await Command(a, list + "/" + item.Id, null, "DELETE")).EnsureSuccessStatusCode();
+        Assert.Empty((await a.GetFromJsonAsync<ScheduledItem[]>(list))!);
+    }
+
+    [Fact]
+    public async Task Group_members_can_read_earlier_files_and_lose_access_on_removal()
+    {
+        await using var host = Factory();
+        using var owner = host.CreateClient(); using var a = host.CreateClient();
+        using var b = host.CreateClient(); using var late = host.CreateClient();
+        var creator = await Register(owner); var first = await Register(a);
+        var second = await Register(b); var last = await Register(late);
+        var pair = await Start(owner, first.Id);
+        await Send(owner, pair.Id, "Pair only");
+        var request = new CreateDirectGroup(Guid.NewGuid(), "Squad", [Guid.Parse(first.Id), Guid.Parse(second.Id)]);
+        using var response = await Command(owner, Root + "/groups", request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var group = (await response.Content.ReadFromJsonAsync<DirectConversationDto>())!;
+        Assert.Equal(3, group.Group!.Members.Length);
+        Assert.Equal(group.Id, (await (await Command(owner, Root + "/groups", request)).Content.ReadFromJsonAsync<DirectConversationDto>())!.Id);
+        var path = Root + "/" + group.Id;
+        var earlier = await Send(a, group.Id, "Earlier");
+        var file = (await (await Upload(owner, group.Id, Guid.NewGuid())).Content.ReadFromJsonAsync<DirectMessageDto>())!;
+        var url = path + "/attachments/" + file.Attachment!.Id;
+        Assert.Equal(HttpStatusCode.NotFound, (await late.GetAsync(url)).StatusCode);
+        var add = new ChangeDirectGroup(Guid.NewGuid(), Guid.Parse(last.Id), false);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Command(a, path + "/members", add)).StatusCode);
+        (await Command(owner, path + "/members", add)).EnsureSuccessStatusCode();
+        (await Command(owner, path + "/members", add)).EnsureSuccessStatusCode();
+        var snapshot = (await late.GetFromJsonAsync<DirectSnapshot>(path + "/messages"))!;
+        Assert.Equal(2, snapshot.Messages.Length);
+        Assert.Equal(earlier.Id, snapshot.Messages[0].Id);
+        Assert.Equal(HttpStatusCode.OK, (await late.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await late.GetAsync(Root + "/" + pair.Id)).StatusCode);
+        (await Command(owner, path + "/members", new ChangeDirectGroup(Guid.NewGuid(), add.UserId, true))).EnsureSuccessStatusCode();
+        (await Command(owner, path + "/members", add)).EnsureSuccessStatusCode();
+        foreach (var endpoint in new[] { path, url, path + "/messages", path + "/events?after=0" })
+            Assert.Equal(HttpStatusCode.NotFound, (await late.GetAsync(endpoint)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Upload(late, group.Id, Guid.NewGuid())).StatusCode);
+        (await Command(owner, path + "/members", new ChangeDirectGroup(Guid.NewGuid(), Guid.Parse(creator.Id), true))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(path)).StatusCode);
+        var current = (await a.GetFromJsonAsync<DirectConversationDto>(path))!.Group!;
+        Assert.Contains(current.Members, m => m.Id == current.OwnerId);
+    }
+
+    [Fact]
+    public async Task Group_creation_rejects_duplicate_people_and_blocks_between_selected_users()
+    {
+        await using var host = Factory();
+        using var owner = host.CreateClient(); using var a = host.CreateClient(); using var b = host.CreateClient();
+        var creator = await Register(owner); var first = await Register(a); var second = await Register(b);
+        var pair = await Start(a, second.Id);
+        var request = new CreateDirectGroup(Guid.NewGuid(), "Group", [Guid.Parse(first.Id), Guid.Parse(second.Id)]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Command(owner, Root + "/groups",
+            request with { UserIds = [Guid.Parse(first.Id), Guid.Parse(first.Id)] })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Command(a, Root + "/" + pair.Id + "/members",
+            new ChangeDirectGroup(Guid.NewGuid(), Guid.Parse(creator.Id), false))).StatusCode);
+        (await Command(a, Root + "/" + pair.Id + "/block", new BlockDirectRequest(Guid.NewGuid(), true), "PUT")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Command(owner, Root + "/groups", request)).StatusCode);
+        Assert.Empty((await owner.GetFromJsonAsync<DirectInbox>(Root))!.Conversations);
+    }
+
     private const string Root = "/api/v1/direct-messages";
     private FoundationFactory Factory() => new(connection: storage.Connection, permitLimit: 120);
     private static async Task<HttpResponseMessage> Command(HttpClient client, string path, object? body = null, string method = "POST")

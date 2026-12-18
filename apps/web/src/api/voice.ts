@@ -10,3 +10,16 @@ export const joinVoice = (id: string, clientRequestId: string, channel = id) => 
 export const endVoice = (id: string, leaseId: string, channel = id) => mutateApi<VoiceState>(`${root(id, channel)}/leave`, 'POST', { leaseId });
 export const heartbeatVoice = (id: string, leaseId: string, channel = id) => mutateApi<boolean>(`${root(id, channel)}/heartbeat`, 'POST', { leaseId });
 export const disconnectVoice = (id: string, leaseId: string, channel = id) => mutateApi<boolean>(`${root(id, channel)}/disconnect`, 'POST', { leaseId });
+
+export const guestHref = (id: string, channel: string) => `/voice-guest/${id}/${channel}`;
+export const roomControls = (id: string, channel: string) => {
+  const path = root(id, channel);
+  return {
+    capacity: (capacity: number) => mutateApi<boolean>(path + '/capacity', 'POST', { capacity }),
+    guests: async () => readJson<components['schemas']['VoicePassInfo'][]>(await callApi(path + '/guests')),
+    invite: () => mutateApi<{ code: string }>(path + '/guests/invite', 'POST'),
+    redeem: (code: string) => mutateApi<boolean>(path + '/guests/redeem', 'POST', { code }),
+    revoke: (pass: string) => mutateApi<boolean>(path + '/guests/' + pass, 'DELETE'),
+    move: (leaseId: string, destination: string) => mutateApi<boolean>(path + '/move', 'POST', { leaseId, destination }),
+  };
+};

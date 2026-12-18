@@ -1,3 +1,4 @@
+import type { GamingOptions } from './gamingMode';
 import { useSyncExternalStore } from 'react';
 import type { GameCard, MatchDetails } from './gameApi';
 
@@ -14,7 +15,7 @@ export function runningExecutables(matches: string[] | null) {
 
 export const supportsPresence = () => bridge()?.invoke('windows_game_presence_v1', { matches: [] }).then(value => value === null, () => false) ?? Promise.resolve(false);
 export const readMatch = (matches: string[]) => bridge()?.invoke<MatchDetails | null>('windows_game_presence_v1', { matches }).catch(() => null) ?? null;
-export type WindowsGames = { enabled: boolean; bindings: Record<string, GameCard>; hidden: string[]; preferred: string | null; rich?: string[] };
+export type WindowsGames = { enabled: boolean; bindings: Record<string, GameCard>; hidden: string[]; preferred: string | null; rich?: string[]; gaming?: GamingOptions | null };
 const initial: WindowsGames = { enabled: false, bindings: {}, hidden: [], preferred: null };
 const changed = 'dosvyazi:windows-games';
 const key = (user: string) => `dosvyazi.windows-games.v1.${user}`;

@@ -1,3 +1,4 @@
+import { useGamingMode } from '../games/gamingMode';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n/LocaleContext';
 import type { VoiceClient, VoiceSnapshot } from './VoiceClient';
@@ -6,7 +7,8 @@ import type { VoiceClient, VoiceSnapshot } from './VoiceClient';
 export function InputVolumeSettings({ state, client }: { state: VoiceSnapshot; client: VoiceClient }) {
   const { t } = useI18n();
   const [level, setLevel] = useState(-100);
-  const live = state.status === 'Connected' && !state.muted && !state.deafened;
+  const { background } = useGamingMode();
+  const live = !background && state.status === 'Connected' && !state.muted && !state.deafened;
   useEffect(() => {
     if (!live) return;
     // Peak hold: jump up at once, fall back 1.5 dB per tick, so the meter reads speech instead of flickering.

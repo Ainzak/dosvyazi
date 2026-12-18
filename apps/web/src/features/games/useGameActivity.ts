@@ -1,9 +1,11 @@
+import { useGamingMode } from './gamingMode';
 import { HubConnectionBuilder } from '@microsoft/signalr';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { activityKey, collectionKey, getActivity } from './gameApi';
 
 export function useGameActivity(viewer: string, subjects: Iterable<string>) {
+  const { background } = useGamingMode();
   const list = [...new Set(subjects)].sort().slice(0, 101).join(',');
   const users = useMemo(() => list ? list.split(',') : [], [list]);
   const [watching, setWatching] = useState('');
@@ -11,11 +13,17 @@ export function useGameActivity(viewer: string, subjects: Iterable<string>) {
   const query = useQuery({
     queryKey: [...activityKey(viewer), list],
     queryFn: ({ signal }) => getActivity(users, signal),
-    enabled: !!viewer && users.length > 0,
+    enabled: !background && !!viewer && users.length > 0,
     refetchInterval: watching === list ? false : 15_000,
   });
   useEffect(() => {
     if (!viewer || users.length === 0) return;
+    if (background) {
+      // Re-read collections after any visibility changes missed while disconnected.
+      return () => {
+        for (const id of users) void client.invalidateQueries({ queryKey: collectionKey(viewer, id) });
+      };
+    }
     let disposed = false;
     let restart: ReturnType<typeof setTimeout>;
     let refresh: ReturnType<typeof setTimeout>;
@@ -71,14 +79,14 @@ export function useGameActivity(viewer: string, subjects: Iterable<string>) {
       clearTimeout(refresh);
       void connection.stop();
     };
-  }, [client, list, users, viewer]);
+  }, [background, client, list, users, viewer]);
 
   const firstExpiry = query.data?.reduce((deadline, activity) => Math.min(deadline, Date.parse(activity.expiresAt)), Infinity);
   useEffect(() => {
-    if (firstExpiry === undefined || !Number.isFinite(firstExpiry)) return;
+    if (background || firstExpiry === undefined || !Number.isFinite(firstExpiry)) return;
     const timer = setTimeout(() => void client.invalidateQueries({ queryKey: [...activityKey(viewer), list], exact: true }),
       Math.max(1000, firstExpiry - Date.now() + 100));
     return () => clearTimeout(timer);
-  }, [client, viewer, list, firstExpiry, query.dataUpdatedAt]);
+  }, [background, client, viewer, list, firstExpiry, query.dataUpdatedAt]);
   return query;
 }

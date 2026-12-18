@@ -33,3 +33,12 @@ Manage access can add up to 50 named voice channels and assign categories and pe
 Configuration export is version 2, including voice channel names/categories/rules. Version 1 files still import one default voice channel. Restore replaces every resource ID, keeps rules attached to the mapped channel, and imports no members or live leases. Review private names/rules before sharing a configuration. Moving channels explicitly closes the old session before joining the selected channel muted; microphone/camera/screen publications do not resume automatically.
 
 Schema downgrade would discard channels or admission recovery state and is rejected. Preserve a matching database/files/keys/configuration backup before upgrading. If migration succeeded but startup fails, use a forward fix or an operator-approved isolated restore; do not start the old binary against the changed schema.
+
+## Permanent voice channel controls
+
+Open the channel and expand **Voice channel settings**. Members with Manage Channels can set 1–16 seats. The default is 16. Active sessions and pending move reservations count toward the limit. Reducing the limit cannot evict participants. A join retry with the same valid request ID reuses its seat.
+
+Guest links and moderator moves require protected admission. They are unavailable in temporary channels.
+
+- To issue or revoke guest links, the manager must also have Manage Invites and be allowed to speak. Share the link privately. The first signed-in account that accepts it receives listening and speaking access to that channel for the remainder of one hour from creation. This works for outsiders and members without channel access. The link does not grant community membership, text access, camera, screen sharing or moderation. Banned accounts cannot redeem it. There are at most 16 unexpired links per channel. Revocation and expiry take effect on the next access check and reconciliation. Ordinary role access remains independent.
+- Choose a destination next to a participant, then **Move muted**. The moderator must have Moderate Voice in both channels, be allowed to connect to the destination and outrank the participant. The participant must already have destination access. The server closes only the source lease for that participant and reserves a destination seat for 30 seconds. The client follows on its next state check, stops its outgoing media and connects muted. An offline client can miss this window. Other participants keep their existing sessions during a normal transfer.

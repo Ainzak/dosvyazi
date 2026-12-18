@@ -41,6 +41,32 @@ public sealed class NavigationTests(AccountsDatabase storage) : IClassFixture<Ac
     private static Task<NoticePage?> Notices(HttpClient client) => client.GetFromJsonAsync<NoticePage>("/api/v1/navigation/notices");
 
     [Fact]
+    public async Task CommunityDefaultIsPersonalAndChannelOverridesCanBeRemoved()
+    {
+        await using var host = Factory(); using var owner = host.CreateClient(); using var member = host.CreateClient();
+        using var outsider = host.CreateClient();
+        await Register(owner, "Owner"); await Register(member, "Member"); await Register(outsider, "Guest");
+        var c = await Create(owner); await Join(owner, member, c);
+        var path = Scope(c) + "/preference";
+        var baseline = new PreferenceRequest(Guid.NewGuid(), "all", true);
+        Assert.Equal(HttpStatusCode.NotFound, (await Command(outsider, path, baseline, "PUT")).StatusCode);
+        (await Command(member, path, baseline, "PUT")).EnsureSuccessStatusCode();
+        Assert.Equal(new PreferenceDto("all", "all", true), await member.GetFromJsonAsync<PreferenceDto>(path));
+        Assert.Equal("mentions", (await owner.GetFromJsonAsync<PreferenceDto>(path))!.Mode);
+        await Send(owner, c, new(Guid.NewGuid(), "First"));
+        Assert.Single((await Notices(member))!.Items);
+        (await Command(member, path, new PreferenceRequest(Guid.NewGuid(), "quiet"), "PUT")).EnsureSuccessStatusCode();
+        await Send(owner, c, new(Guid.NewGuid(), "Muted"));
+        Assert.Empty((await Notices(member))!.Items);
+        var reset = new PreferenceRequest(Guid.NewGuid(), "inherit");
+        (await Command(member, path, reset, "PUT")).EnsureSuccessStatusCode();
+        (await Command(member, path, reset, "PUT")).EnsureSuccessStatusCode();
+        Assert.Equal(new PreferenceDto("all", "all", true), await member.GetFromJsonAsync<PreferenceDto>(path));
+        Assert.Single((await Notices(member))!.Items);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Command(member, path, reset with { CommunityDefault = true }, "PUT")).StatusCode);
+    }
+
+    [Fact]
     public async Task RepliesAndMentionsAreScopedDuplicateSafeAndNeverCopyDeletedOrRevokedContent()
     {
         await using var host = Factory(); using var owner = host.CreateClient(); using var member = host.CreateClient(); using var outsider = host.CreateClient();

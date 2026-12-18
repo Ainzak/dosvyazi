@@ -27,4 +27,22 @@ public sealed class VoiceController(VoiceService voice) : ControllerBase
     public Task<ActionResult<bool>> Heartbeat(Guid id, VoiceLeaseRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) => Execute(() => voice.HeartbeatAsync(id, request, User, ct, channelId));
     [HttpPost("disconnect"), EnableRateLimiting("community-commands")]
     public Task<ActionResult<bool>> Disconnect(Guid id, VoiceLeaseRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) => Execute(() => voice.DisconnectAsync(id, request, User, ct, channelId));
+    [HttpPost("capacity"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<bool>> Capacity(Guid id, CapacityRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.CapacityAsync(id, channelId ?? id, request, User, ct));
+    [HttpPost("move"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<bool>> Move(Guid id, MoveVoiceRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.MoveAsync(id, channelId ?? id, request, User, ct));
+    [HttpGet("guests"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<VoicePassInfo[]>> Guests(Guid id, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.GuestsAsync(id, channelId ?? id, User, ct));
+    [HttpPost("guests/invite"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<VoiceCode>> Invite(Guid id, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.InviteAsync(id, channelId ?? id, User, ct));
+    [HttpPost("guests/redeem"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<bool>> Redeem(Guid id, VoiceCode request, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.RedeemAsync(id, channelId ?? id, request, User, ct));
+    [HttpDelete("guests/{passId:guid}"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<bool>> Revoke(Guid id, Guid passId, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.RevokeAsync(id, channelId ?? id, passId, User, ct));
 }

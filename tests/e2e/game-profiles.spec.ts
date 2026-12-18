@@ -89,18 +89,22 @@ test('a collection preserves old profile text and current game updates live with
 test('desktop game binding persists and publishes only while the program is running', async ({ page, browser, baseURL }) => {
   await page.addInitScript(() => {
     let running = true;
+    let failed = false;
+    window.addEventListener('dosvyazi:test-fail-scan', () => { failed = true; });
     window.addEventListener('dosvyazi:test-exit-game', () => { running = false; });
     Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {
       invoke: (command: string, args: { matches?: string[] | null }) => {
         if (command === 'windows_game_presence_v1') return Promise.resolve(args.matches?.includes('dosvyazi-test-game.exe')
           ? { mode: 'Ranked', map: 'Harbor', phase: 'Lobby', partySize: 2, partyMax: 5, startedAt: null } : null);
         if (command === 'game_detection_available') return Promise.resolve(true);
+        if (command === 'windows_game_processes' && failed) { failed = false; return Promise.reject(new Error('Unavailable')); }
         if (command === 'windows_game_processes') return Promise.resolve(
           running && (!args.matches || args.matches.includes('dosvyazi-test-game.exe')) ? ['dosvyazi-test-game.exe'] : []);
         return Promise.resolve(false);
       },
     } });
   });
+  test.setTimeout(75_000);
   const owner = await register(page, 'Windows game owner');
   const peer = await browser.newContext({ baseURL: baseURL! });
   try {
@@ -111,16 +115,41 @@ test('desktop game binding persists and publishes only while the program is runn
     await page.getByText('Windows game detection', { exact: true }).click();
     await expect(page.getByLabel('Show my running game')).not.toBeChecked();
     await expect(viewer.locator('.current-game')).toHaveCount(0);
-    await page.getByLabel('Show my running game').check();
+    const auto = page.getByLabel('Start automatically when a game is detected');
+    await expect(auto).not.toBeChecked();
+    const published: string[] = [];
+    page.on('request', request => {
+      if (request.method() === 'PUT' && request.url().includes('/me/activity')) published.push(request.url());
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('dosvyazi:test-fail-scan')));
+    await auto.check();
+    await expect(page.getByText('Game detection failed. Retrying automatically…')).toBeVisible();
+    await expect(page.getByText('Waiting for a recognized game')).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Link a running game' }).click();
     await expect(page.getByLabel('Running program')).toHaveValue('dosvyazi-test-game.exe');
     await page.getByRole('searchbox', { name: 'Game title' }).fill('Dota 2');
     await page.getByRole('button', { name: 'Dota 2', exact: true }).click();
+    await expect(page.getByText('Gaming mode active')).toBeVisible();
+    await expect(page.getByLabel('Show my running game')).not.toBeChecked();
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(page.locator('html')).toHaveAttribute('data-game-background', '');
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).animationPlayState)).toBe('paused');
+    const restored = page.waitForEvent('websocket', { predicate: socket => socket.url().includes('/hubs/game-activity') });
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await restored;
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-background');
     const card = viewer.locator('.current-game');
+    await expect(card).toHaveCount(0);
+    expect(published).toHaveLength(0);
+    await page.getByLabel('Keep microphone cues', { exact: false }).uncheck();
+    await page.getByLabel('Show my running game').check();
     await expect(card.getByRole('heading', { name: 'Dota 2' })).toBeVisible({ timeout: 15_000 });
     await page.reload();
     await page.getByText('Windows game detection', { exact: true }).click();
     await expect(page.getByText('Dota 2 · dosvyazi-test-game.exe')).toBeVisible();
+    await expect(auto).toBeChecked();
+    await expect(page.getByLabel('Keep microphone cues')).not.toBeChecked();
     const sharing = page.getByLabel('Match details').last();
     await expect(card).not.toContainText('Harbor');
     await sharing.check();
@@ -130,6 +159,8 @@ test('desktop game binding persists and publishes only while the program is runn
     await expect(card).not.toContainText('Harbor', { timeout: 15_000 });
     await page.evaluate(() => window.dispatchEvent(new Event('dosvyazi:test-exit-game')));
     await expect(card).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByText('Waiting for a recognized game')).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-background');
   } finally {
     await peer.close();
   }

@@ -1,4 +1,12 @@
 export const russianGames: Readonly<Record<string, string>> = {
+  'Game detection failed. Retrying automatically…': 'Не удалось определить игру. Попробуем ещё раз автоматически…',
+  'Gaming mode': 'Игровой режим',
+  'Start automatically when a game is detected': 'Включать автоматически при запуске игры',
+  'Reduces background updates and animations. Works with game sharing off. Voice and global shortcuts stay active.': 'В фоне реже обновляет интерфейс и останавливает анимации. Показывать игру другим необязательно. Голосовая связь и глобальные горячие клавиши продолжают работать.',
+  'Silence other players joining or leaving and hide incoming call banners in the background': 'Отключить звуки входа и выхода других игроков и скрывать входящие звонки в фоне',
+  'Keep microphone cues when voice sounds are enabled': 'Оставить сигналы микрофона, если включены звуки голосового канала',
+  'Gaming mode active': 'Игровой режим активен',
+  'Waiting for a recognized game': 'Ожидание запуска знакомой игры',
   'Match details': 'Подробности матча',
   'Party {value}': 'В группе {value}',
   'In match for {value}': 'В матче {value}',

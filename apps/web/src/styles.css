@@ -295,3 +295,14 @@ h1 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.2; letter-spacing: -1.1
 .sticker-library { overflow-wrap: anywhere; }
 .sticker-image-button { display: block; background: transparent; border: 0; padding: 0; cursor: pointer; max-width: 100%; }
 .sticker-preview { max-width: min(192px, 100%); max-height: 192px; object-fit: contain; }
+
+html[data-game-background] *, html[data-game-background] *::before, html[data-game-background] *::after { animation-play-state: paused !important; transition-duration: 0s !important; }
+
+.voice-panel .voice-participants li { flex-wrap: wrap; }
+.room-settings { max-width: 42rem; padding: 12px 16px; border: 1px solid var(--dv-line); border-radius: 12px; }
+.room-settings summary { cursor: pointer; font-weight: 600; }
+.room-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.room-settings .room-actions { margin-top: 12px; }
+.room-actions :is(select, input) { min-width: 0; max-width: 100%; padding: 8px; border-radius: 8px; background: var(--dv-raised); color: inherit; border: 1px solid var(--dv-line); }
+.room-actions input { flex: 1 1 12rem; }
+.room-actions span { overflow-wrap: anywhere; }

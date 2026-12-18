@@ -16,6 +16,8 @@ public sealed class DirectCallController(DirectCallService calls) : ControllerBa
         catch (CommunityFailure error) { return Problem(statusCode: error.Status, title: error.Message); }
         catch (VoiceGatewayException) { return Problem(statusCode: 503, title: "Voice service is unavailable."); }
     }
+    [HttpGet("missed"), EnableRateLimiting("call-reads")]
+    public Task<ActionResult<MissedCallDto[]>> Missed(CancellationToken ct) => Execute(() => calls.MissedAsync(User, ct));
     [HttpGet, EnableRateLimiting("call-reads")]
     public Task<ActionResult<DirectCallDto[]>> Current(CancellationToken ct) => Execute(() => calls.CurrentAsync(User, ct));
     [HttpPost("conversation/{conversation:guid}"), EnableRateLimiting("direct-starts")]

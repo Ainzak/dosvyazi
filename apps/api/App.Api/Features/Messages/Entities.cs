@@ -5,6 +5,7 @@ namespace App.Api.Features.Messages;
 
 public sealed class Message
 {
+    public bool IsPoll { get; set; }
     public Guid? ReplyToId { get; set; }
     public Guid[] MentionUserIds { get; set; } = [];
     public Guid Id { get; set; }
