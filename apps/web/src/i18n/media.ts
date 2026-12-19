@@ -60,6 +60,8 @@ export const russianMedia: Readonly<Record<string, string>> = {
   'Noise suppression engine': 'Алгоритм шумоподавления',
   'Browser (default)': 'Браузер (по умолчанию)',
   'DeepFilterNet3 loads its model on first use and may use more CPU. Choose RNNoise if your audio starts stuttering.': 'DeepFilterNet3 загружает модель при первом использовании и может сильнее нагружать процессор. Если звук прерывается, выберите RNNoise.',
+  'DPDFNet2 (experimental)': 'DPDFNet2 (экспериментальный)',
+  'Try DPDFNet2 for keyboard and mouse noise. It may add delay and use more CPU.': 'Попробуйте DPDFNet2, если слышны клавиатура и мышь. Фильтр может увеличить задержку и нагрузку на процессор.',
   'Runs on this device, without sending audio to a processing service. Processing cost and voice quality depend on your device, microphone and noise.': 'Обработка выполняется на вашем устройстве, без отправки звука в сторонний сервис. Нагрузка и качество зависят от устройства, микрофона и характера шума.',
   'Changing this mode mutes your microphone. Enable it again, or hold Push to Talk. Browser suppression is replaced, while echo cancellation stays on.': 'Смена режима выключает микрофон. Включите его снова или удержите кнопку передачи. Режим заменяет шумоподавление браузера, но сохраняет подавление эха.',
   'Enhanced processing is unavailable in this browser.': 'Усиленная обработка недоступна в этом браузере.',

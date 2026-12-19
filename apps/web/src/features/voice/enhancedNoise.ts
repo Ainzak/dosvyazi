@@ -1,14 +1,14 @@
 import workletUrl from '@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url';
 import wasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise.wasm?url';
 
-export type NoiseEngine = 'browser' | 'rnnoise' | 'deepfilternet';
-export type NoiseProcessor = { node: AudioWorkletNode; dispose: () => void };
+export type NoiseEngine = 'browser' | 'rnnoise' | 'deepfilternet' | 'dpdfnet';
+export type NoiseProcessor = { node: AudioWorkletNode; dispose: () => void; reset?: () => void };
 const storageKey = 'dosvyazi-enhanced-noise';
 
 export function savedNoiseEngine(): NoiseEngine {
   try {
     const value = localStorage.getItem(storageKey);
-    if (value === 'deepfilternet') return value;
+    if (value === 'deepfilternet' || value === 'dpdfnet') return value;
     if (value === 'true') return 'rnnoise';
   } catch { /* Keep browser processing as the default if storage is unavailable. */ }
   return 'browser';
@@ -16,7 +16,7 @@ export function savedNoiseEngine(): NoiseEngine {
 
 export function saveNoiseEngine(engine: NoiseEngine) {
   try {
-    localStorage.setItem(storageKey, engine === 'deepfilternet' ? engine : String(engine === 'rnnoise'));
+    localStorage.setItem(storageKey, engine === 'deepfilternet' || engine === 'dpdfnet' ? engine : String(engine === 'rnnoise'));
   } catch { /* The preference still applies to this page. */ }
 }
 
@@ -71,7 +71,7 @@ async function deepfilternet(context: AudioContext, signal: AbortSignal, failed:
 // Model and worklet assets are loaded from the app origin only when used.
 export async function createEnhancedNoise(context: AudioContext, engine: Exclude<NoiseEngine, 'browser'>, signal: AbortSignal, failed: () => void) {
   if (!enhancedNoiseSupported() || context.sampleRate !== 48000) throw new Error('Enhanced noise processing is unavailable');
-  const bounded = AbortSignal.any([signal, AbortSignal.timeout(engine === 'deepfilternet' ? 30_000 : 10_000)]);
+  const bounded = AbortSignal.any([signal, AbortSignal.timeout(engine === 'rnnoise' ? 10_000 : 30_000)]);
   // Bound startup even when a library download, import or addModule cannot be cancelled.
   // Late initialization never reaches microphone capture.
   let abort: () => void = () => {};
@@ -79,7 +79,9 @@ export async function createEnhancedNoise(context: AudioContext, engine: Exclude
     abort = () => reject(new DOMException('Noise processing cancelled', 'AbortError'));
     if (bounded.aborted) abort(); else bounded.addEventListener('abort', abort, { once: true });
   });
-  const loading = engine === 'rnnoise' ? rnnoise(context, bounded) : deepfilternet(context, bounded, failed);
+  const loading = engine === 'rnnoise' ? rnnoise(context, bounded) : engine === 'deepfilternet'
+    ? deepfilternet(context, bounded, failed)
+    : import('./dpdfnet').then(({ createDpdfNet }) => createDpdfNet(context, bounded, failed));
   const processor = await Promise.race([loading, cancelled]).finally(() => bounded.removeEventListener('abort', abort));
   if (bounded.aborted || context.state === 'closed') {
     processor.dispose(); throw new DOMException('Noise processing cancelled', 'AbortError');

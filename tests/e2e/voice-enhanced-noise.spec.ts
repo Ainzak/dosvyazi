@@ -55,7 +55,7 @@ async function setup(page: Page) {
 }
 async function joined(page: Page) { await joinVoice(page); await expect(page.getByRole('button', { name: 'Enable microphone', exact: true })).toBeEnabled({ timeout: 20_000 }); }
 const engineSelect = (page: Page) => page.getByLabel('Noise suppression engine', { exact: true });
-async function enhanced(page: Page, engine: 'rnnoise' | 'deepfilternet' = 'rnnoise') {
+async function enhanced(page: Page, engine: 'rnnoise' | 'deepfilternet' | 'dpdfnet' = 'rnnoise') {
   await audioSettings(page); await engineSelect(page).selectOption(engine); await expect(engineSelect(page)).toBeEnabled();
 }
 const stopped = (page: Page) => page.evaluate(() => [...window.enhancedFixture.raw, ...window.enhancedFixture.outputs].every(t => t.readyState === 'ended'));
@@ -152,7 +152,7 @@ for (const action of ['release', 'leave'] as const) test(`enhanced PTT ${action}
   }
 });
 
-for (const engine of ['rnnoise', 'deepfilternet'] as const) test(`${engine} startup can be cancelled before capture and unsupported browsers retain browser mode`, async ({ page }) => {
+for (const engine of ['rnnoise', 'deepfilternet', 'dpdfnet'] as const) test(`${engine} startup can be cancelled before capture and unsupported browsers retain browser mode`, async ({ page }) => {
   await setup(page); await joined(page); await enhanced(page, engine);
   await page.evaluate(() => { window.enhancedFixture.holdModule = true; });
   await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect.poll(() => page.evaluate(() => window.enhancedFixture.releases.length)).toBe(1);
@@ -162,7 +162,7 @@ for (const engine of ['rnnoise', 'deepfilternet'] as const) test(`${engine} star
   await page.addInitScript(() => { Object.defineProperty(window, 'WebAssembly', { configurable: true, value: undefined }); localStorage.setItem('dosvyazi-enhanced-noise', 'false'); });
   await page.reload(); await joined(page); await audioSettings(page);
   await expect(engineSelect(page)).toHaveValue('browser');
-  for (const option of ['RNNoise', 'DeepFilterNet3']) await expect(page.getByRole('option', { name: option, exact: true })).toHaveAttribute('disabled', '');
+  for (const option of ['RNNoise', 'DeepFilterNet3', 'DPDFNet2 (experimental)']) await expect(page.getByRole('option', { name: option, exact: true })).toHaveAttribute('disabled', '');
   await expect(page.getByText('Enhanced processing is unavailable in this browser.', { exact: true })).toBeVisible();
   await closeSettings(page); await page.getByRole('button', { name: 'Enable microphone', exact: true }).click(); await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toBeEnabled();
 });
@@ -190,7 +190,7 @@ test('broken processor assets and capture denial stay muted; explicit retry and 
   await audioSettings(page); await page.getByLabel('Noise suppression engine', { exact: true }).selectOption('browser'); await expect(page.getByRole('checkbox', { name: 'Noise suppression', exact: true })).toBeEnabled();
 });
 
-for (const engine of ['rnnoise', 'deepfilternet'] as const) test(`${engine} audio crosses the SFU while PTT release sends silence and source end stays muted`, async ({ page, browser }) => {
+for (const engine of ['rnnoise', 'deepfilternet', 'dpdfnet'] as const) test(`${engine} audio crosses the SFU while PTT release sends silence and source end stays muted`, async ({ page, browser }) => {
   test.setTimeout(90_000); await setup(page); await communityOverview(page); const code = await createInvitation(page);
   const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()!, permissions: ['microphone'] });
   try {

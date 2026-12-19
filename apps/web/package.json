@@ -15,8 +15,10 @@
     "@sapphi-red/web-noise-suppressor": "0.4.1",
     "@tanstack/react-query": "5.104.1",
     "@workadventure/noise-suppression": "0.2.0",
+    "fft.js": "4.0.4",
     "livekit-client": "2.22.3",
     "lucide-react": "1.53.0",
+    "onnxruntime-web": "1.31.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "8.4.0"
