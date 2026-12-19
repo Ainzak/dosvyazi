@@ -41,6 +41,23 @@ public sealed class CompletenessTests(AccountsDatabase database) : IClassFixture
         return (await response.Content.ReadFromJsonAsync<MessageDto>())!;
     }
     [Fact]
+    public async Task ProfileImagesRejectWrongSizesAndPreventEditingAnotherAccount()
+    {
+        await using var host = Factory(); using var owner = host.CreateClient(); using var peer = host.CreateClient();
+        using var anonymous = host.CreateClient();
+        var user = await Register(owner); await Register(peer);
+        const string self = "/api/v1/profiles/me/images/avatar";
+        var path = $"/api/v1/profiles/{user.Id}/images/avatar";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path)).StatusCode);
+        using var request = new HttpRequestMessage(HttpMethod.Put, self);
+        request.Headers.Add("X-CSRF-TOKEN", (await owner.GetFromJsonAsync<CsrfResponse>("/api/v1/account/csrf"))!.RequestToken);
+        request.Content = new MultipartFormDataContent { { new ByteArrayContent(new byte[64]), "pixels", "short.rgba" } };
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.SendAsync(request)).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Command(peer, path, new { }, "DELETE")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await peer.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
     public async Task ReactionsArePersonalizedConcurrentAndPayloadBoundWithoutRevivingOldIntent()
     {
         await using var host = Factory(); using var owner = host.CreateClient(); using var member = host.CreateClient();

@@ -1,3 +1,4 @@
+import { Soundboard } from './Soundboard';
 import { MoveParticipant, RoomControls, type Destination } from './RoomControls';
 import { useI18n } from '../../i18n/LocaleContext';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -95,6 +96,7 @@ export function VoiceDock({ audioButtons = true }: { audioButtons?: boolean }) {
       <button className="icon-button" aria-label={t('Audio and sharing settings')} title={t('Audio and sharing settings')} aria-haspopup="dialog" aria-expanded={settings.section === 'voice'} onClick={() => settings.open('voice')}><SlidersHorizontal size={22} aria-hidden="true" /></button>
       <button className="icon-button is-muted voice-leave" aria-label={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} title={state.status === 'Leave not confirmed' ? t('Retry leave') : t('Leave voice')} disabled={state.status === 'Joining' || state.status === 'Leaving'} onClick={() => void client.leave()}><Phone size={22} className="hangup-icon" aria-hidden="true" /></button>
       <button className={`icon-button${state.camera ? ' is-active' : ''}`} aria-label={t(state.camera ? 'Stop camera' : 'Enable camera')} title={t(state.camera ? 'Stop camera' : 'Enable camera')} aria-pressed={state.camera} disabled={!connected || !state.canUseCamera || state.changingMedia} onClick={() => void client.media('camera', !state.camera)}>{state.camera ? <Video size={22} aria-hidden="true" /> : <VideoOff size={22} aria-hidden="true" />}</button>
+      {connected && state.community && <Soundboard key={state.identity} client={client} state={state} />}
       <ScreenShareControl key={state.community ?? state.call} state={state} client={client} audio={screenAudio} changeAudio={setScreenAudioPreference} />
       {!connected && !['Joining', 'Leaving', 'Access updating', 'Leave not confirmed'].includes(state.status) && <button className="secondary-button" onClick={() => void client.reconnect()}>{t("Reconnect voice")}</button>}
     </div>

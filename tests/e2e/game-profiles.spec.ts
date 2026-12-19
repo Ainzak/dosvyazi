@@ -196,3 +196,47 @@ test('the API rejects manual status and protects a newer detection from stale wr
   const active = await page.request.get(activityPath);
   expect(await active.json()).toMatchObject([{ id: second.id, automatic: true }]);
 });
+
+test('avatar and cover crop, persistence and removal for a second viewer', async ({ page, browser }) => {
+  const id = await register(page, 'Image owner');
+  const viewer = await browser.newPage({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()! });
+  try {
+    await register(viewer, 'Image viewer');
+    await page.goto('/profiles/' + id);
+    const file = Buffer.from(await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 360; c.height = 180;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#008855'; ctx.fillRect(0, 0, 180, 180);
+      ctx.fillStyle = '#3355ff'; ctx.fillRect(180, 0, 180, 180);
+      return c.toDataURL().split(',')[1]!;
+    }), 'base64');
+    for (const kind of ['avatar', 'cover']) {
+      await page.getByRole('button', { name: 'Change ' + kind }).click();
+      const dialog = page.getByRole('dialog', { name: 'Change ' + kind });
+      await dialog.getByLabel('Image file').setInputFiles({ name: 'two.png', mimeType: 'image/png', buffer: file });
+      await dialog.getByLabel(/Zoom/).fill('200');
+      await dialog.getByLabel('Horizontal position').fill('100');
+      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await dialog.getByRole('button', { name: 'Save image' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await viewer.goto(page.url());
+    await expect(viewer.getByRole('button', { name: 'Change avatar' })).toHaveCount(0);
+    for (const [selector, width] of [['.profile-portrait', 160], ['.profile-cover', 720]] as const) {
+      const img = viewer.locator(selector + ' img');
+      await expect(img).toHaveJSProperty('naturalWidth', width);
+      expect(await img.evaluate(element => {
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.drawImage(element as HTMLImageElement, 0, 0, 1, 1);
+        return ctx.getImageData(0, 0, 1, 1).data[2];
+      })).toBe(255);
+    }
+    await page.reload();
+    await page.getByRole('button', { name: 'Remove avatar' }).click();
+    await page.locator('.profile-images').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.locator('.profile-portrait img')).toHaveCount(0);
+    await viewer.reload();
+    await expect(viewer.locator('.profile-cover img')).toHaveJSProperty('naturalWidth', 720);
+    await expect(viewer.locator('.profile-portrait img')).toHaveCount(0);
+  } finally { await viewer.close(); }
+});

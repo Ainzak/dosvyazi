@@ -1,3 +1,4 @@
+import { Avatar } from '../accounts/ProfileImages';
 import { useGamingMode } from '../games/gamingMode';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -27,7 +28,7 @@ export function MemberList({ community, channel, user }: { community: CommunityD
     {query.isError && <p role="alert" className="field-hint">{t('Could not load members.')} <button type="button" className="link-button" onClick={() => void query.refetch()}>{t('Try again')}</button></p>}
     {groups.map(group => <section key={group.name}><h2>{group.name} — {group.people.length}</h2><ul>
       {group.people.map(person => <li key={person.id}><Link to={person.id === user.id ? '/account' : `/profiles/${person.id}`}>
-        <span className="workspace-avatar" aria-hidden="true">{initials(person.name)}</span><span className="member-name">{person.name}{person.id === user.id ? t(' · You') : ''}
+        <span className="workspace-avatar" aria-hidden="true"><Avatar id={person.id}>{initials(person.name)}</Avatar></span><span className="member-name">{person.name}{person.id === user.id ? t(' · You') : ''}
           {games.has(person.id) && <small className="member-game" title={t('Playing {game}', { game: games.get(person.id)! })}>{t('Playing {game}', { game: games.get(person.id)! })}</small>}</span>
         {inVoice.has(person.id) && <Volume2 size={16} aria-label={t('In voice')} />}</Link></li>)}
     </ul></section>)}

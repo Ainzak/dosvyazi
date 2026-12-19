@@ -192,3 +192,11 @@ Set a positive budget in MiB to pause incoming video once the sum of sent and re
 Open the microphone check before joining, or open Voice & Video during a call. Diagnostics are also available under Streaming → Connection and media traffic. Select **Check voice and preview report**. This only inspects available browser permissions, selected input availability, call state and recent aggregate counters. The microphone check itself requires a separate action. An unknown permission does not imply denial.
 
 The hints describe possible next steps. A silent signal cannot distinguish hardware mute from a quiet room. A single sample with loss of 5% or more, at least 300 ms round-trip time or 50 ms jitter flags a possible network issue. Repeat the check to compare snapshots. The version 4 JSON report contains fixed diagnostic categories and aggregate media statistics. Review the exact preview before saving. Refresh replaces the snapshot. Discard removes it from the panel. Nothing is sent to a support service.
+
+## Community soundboard
+
+Join a community voice channel and open **Soundboard** in the voice controls. Sending an effect requires a live connection with permission to speak. Microphone capture can stay off. Each voice session can send one sound every five seconds. The device checkbox silences soundboard playback separately from microphone and call cues. Deafening and local participant mutes also suppress incoming effects.
+
+Owners and members with both Manage Channels and Manage Roles can manage up to 32 clips per community. Choose **Add sound**, select browser-decodable audio (up to 12 MiB and three minutes), adjust start, end and gain (0–200%), preview locally, then save. Higher gains can clip loud peaks. Only the selected 0.1–5 seconds are uploaded. Removing a sound requires confirmation.
+
+The API checks the active lease, access and LiveKit publication permission. It sends a short server-originated data packet to the current room. Participants cannot publish arbitrary data packets. Built-in tones are synthesized on each device. For community clips, eligible clients fetch 24 kHz mono signed 16-bit little-endian PCM over authenticated HTTP when triggered (up to 240,000 bytes per listener per play, excluding transport overhead). A new clip replaces a playing clip. No microphone or screen-share track is modified.

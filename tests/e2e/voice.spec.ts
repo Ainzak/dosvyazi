@@ -575,3 +575,75 @@ test('voice moderator moves one speaker muted while the other stays connected', 
     expect(rejoins).toHaveLength(0);
   } finally { await peer.close(); }
 });
+
+test('soundboard sends a local effect to another listener and respects opt-out', async ({ page, browser }) => {
+  await register(page, 'Board host'); await create(page);
+  await communityOverview(page); const code = await createInvitation(page);
+  const peer = await browser.newPage({ baseURL: 'http://127.0.0.1:5174', viewport: page.viewportSize()!, permissions: ['microphone'] });
+  const tones: number[] = [];
+  try {
+    const clips: number[] = [];
+    await peer.exposeFunction('recordClip', (seconds: number) => { clips.push(seconds); });
+    await peer.exposeFunction('recordTone', (frequency: number) => { tones.push(frequency); });
+    await peer.addInitScript(() => {
+      const play = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer?.sampleRate === 24000) void (window as unknown as { recordClip: (seconds: number) => Promise<void> }).recordClip(this.buffer.duration);
+        play.apply(this, args);
+      };
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (when) {
+        void (window as unknown as { recordTone: (n: number) => Promise<void> }).recordTone(this.frequency.value);
+        start.call(this, when);
+      };
+    });
+    await register(peer, 'Board peer'); await peer.goto('/communities');
+    await peer.getByLabel('Invitation code', { exact: true }).fill(code);
+    await peer.getByRole('button', { name: 'Join community', exact: true }).click();
+    await viewVoiceChannel(peer);
+    for (const p of [page, peer]) {
+      await joinVoice(p);
+      await expect(p.getByRole('region', { name: 'Voice controls' })).toContainText('Connected', { timeout: 30000 });
+      await p.getByRole('button', { name: 'Soundboard', exact: true }).click();
+    }
+    const panel = page.getByRole('dialog', { name: 'Soundboard' });
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const sent = page.waitForResponse(r => r.url().endsWith('/soundboard'));
+    await panel.getByRole('button', { name: 'Coin' }).click();
+    expect((await sent).status()).toBe(200);
+    await expect.poll(() => tones).toContain(1319);
+    await peer.getByLabel('Hear soundboard effects on this device').uncheck();
+    const magic = panel.getByRole('button', { name: 'Magic' });
+    await expect(magic).toBeEnabled({ timeout: 9000 });
+    const second = page.waitForResponse(r => r.url().endsWith('/soundboard'));
+    await magic.click();
+    expect((await second).status()).toBe(200);
+    await expect(panel.getByText('Played Magic')).toBeVisible({ timeout: 9000 });
+    expect(tones).not.toContain(1175);
+    await peer.getByLabel('Hear soundboard effects on this device').check();
+    await expect(peer.getByRole('button', { name: 'Add sound', exact: true })).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Add sound', exact: true }).click();
+    const wav = Buffer.alloc(44 + 6 * 48000);
+    wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28);
+    wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+    for (let i = 0; i < 6 * 24000; i++) wav.writeInt16LE(Math.round(1000 * Math.sin(i / 6)), 44 + i * 2);
+    await panel.locator('input[type=file]').setInputFiles({ name: 'Test chime.wav', mimeType: 'audio/wav', buffer: wav });
+    await panel.getByLabel(/Clip start/).fill('1');
+    await panel.getByLabel(/Clip end/).fill('3');
+    await panel.getByLabel(/Gain/).fill('200');
+    await panel.getByRole('button', { name: 'Preview on this device' }).click();
+    await panel.getByRole('button', { name: 'Save sound' }).click();
+    const clip = panel.getByRole('button', { name: 'Test chime', exact: true });
+    await expect(clip).toBeVisible();
+    const received = peer.waitForResponse(r => r.url().includes('/soundboard/') && r.request().method() === 'GET', { timeout: 8000 });
+    await clip.click();
+    const data = await (await received).body();
+    expect(data.length).toBe(96000);
+    await expect.poll(() => clips).toContain(2);
+    expect(data.readInt16LE(1000)).toBeCloseTo(Math.round(1000 * Math.sin(24500 / 6)) * 2, -1);
+    await panel.getByRole('button', { name: 'Delete', exact: true }).click();
+    await panel.getByRole('button', { name: 'Confirm deletion' }).click();
+    await expect(clip).toHaveCount(0);
+  } finally { await peer.close(); }
+});

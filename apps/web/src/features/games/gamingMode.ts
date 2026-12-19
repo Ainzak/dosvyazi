@@ -21,7 +21,7 @@ export function setGamingMode(options: GamingOptions | null, background = false,
   for (const notify of listeners) notify();
 }
 
-export function allowGameCue(sound: 'closing' | 'join' | 'leave' | 'mute' | 'unmute', other: boolean) {
+export function allowGameCue(sound: 'soundboard' | 'closing' | 'join' | 'leave' | 'mute' | 'unmute', other: boolean) {
   if (!mode.active || sound === 'closing') return true;
   if (sound === 'mute' || sound === 'unmute') return mode.micCues;
   return !(other && mode.quiet);

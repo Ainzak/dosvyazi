@@ -33,3 +33,8 @@ export async function mutateApi<T>(path: string, method: string, body?: unknown,
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token.requestToken },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
 }
+
+export async function uploadMedia<T>(path: string, method: 'PUT' | 'POST', body: FormData) {
+  const token = await readJson<components['schemas']['CsrfResponse']>(await callApi('/api/v1/account/csrf'));
+  return readJson<T>(await callApi(path, { method, headers: { 'X-CSRF-TOKEN': token.requestToken }, body }, 20000));
+}

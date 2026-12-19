@@ -1,3 +1,4 @@
+import { Avatar } from '../accounts/ProfileImages';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -7,7 +8,7 @@ import { useI18n } from '../../i18n/LocaleContext';
 export function MessageAvatar({ name, user }: { name: string; user: string }) {
   const { t } = useI18n();
   return <Link className="message-avatar" to={`/profiles/${user}`} aria-label={t('View profile of {value}', { value: name })}>
-    {Array.from(name.trim()).slice(0, 2).join('').toLocaleUpperCase()}
+    <Avatar id={user}>{Array.from(name.trim()).slice(0, 2).join('').toLocaleUpperCase()}</Avatar>
   </Link>;
 }
 

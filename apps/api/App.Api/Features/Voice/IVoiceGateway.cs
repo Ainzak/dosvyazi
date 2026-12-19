@@ -5,6 +5,7 @@ namespace App.Api.Features.Voice;
 public interface IVoiceGateway
 {
     VoiceGrant CreateGrant(VoiceRoom room, Guid identity, bool canSpeak, bool canShareScreen = false, bool canUseCamera = false);
+    Task SendSoundAsync(VoiceRoom room, Guid identity, string sound, CancellationToken ct);
     Task CreateRoomAsync(VoiceRoom room, CancellationToken cancellationToken);
     Task DeleteRoomAsync(VoiceRoom room, CancellationToken cancellationToken);
     Task<IReadOnlyList<VoiceParticipant>> ParticipantsAsync(VoiceRoom room, CancellationToken cancellationToken);

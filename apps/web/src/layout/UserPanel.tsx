@@ -1,3 +1,4 @@
+import { Avatar } from '../features/accounts/ProfileImages';
 import { useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { Gamepad2, Headphones, HeadphoneOff, Settings } from 'lucide-react';
@@ -22,7 +23,7 @@ export function UserPanel({ user, audio = 'always' }: { user: UserProfile | null
   const deafenBusy = inVoice && (!connected || (state.changingAudio && !((state.changingQuality === 'audio' || state.pushToTalk || state.enhancedStarting) && !state.deafened)));
   const deafenLabel = t(deafened ? 'Undeafen' : 'Deafen');
   return <div className="workspace-account">
-    <Link to="/account" aria-label={t(user ? 'My account' : 'Sign in')}><span className="workspace-avatar" aria-hidden="true">{initials(user?.displayName ?? 'ds')}</span>
+    <Link to="/account" aria-label={t(user ? 'My account' : 'Sign in')}><span className="workspace-avatar" aria-hidden="true"><Avatar id={user?.id ?? ''}>{initials(user?.displayName ?? 'ds')}</Avatar></span>
       <span><strong>{user?.displayName ?? t('Your account')}</strong><small>{user ? t(inVoice ? 'In voice' : 'Online') : t('Account')}</small></span></Link>
     {user && (audio === 'always' || !inVoice) && <div className="user-panel-audio">
       <MicrophoneButton state={state} client={client} userPanel />

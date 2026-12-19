@@ -1,3 +1,4 @@
+import { Avatar } from './ProfileImages';
 import { useI18n } from '../../i18n/LocaleContext';
 import { LanguageSwitcher } from '../../i18n/LanguageProvider';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -52,7 +53,7 @@ function Profile({ user }: { user: UserProfile }) {
     queryClient.setQueryData(sessionKey, null);
     navigate('/login');
   } });
-  return <section className="account-card account-settings"><header className="settings-page-heading"><div className="account-avatar"><UserRound size={28} aria-hidden="true" /></div><div>
+  return <section className="account-card account-settings"><header className="settings-page-heading"><div className="account-avatar"><Avatar id={user.id}><UserRound size={28} aria-hidden="true" /></Avatar></div><div>
     <p className="eyebrow">{t("YOUR ACCOUNT")}</p><h1>{t("Welcome, ")}{user.displayName}.</h1>
     <p className="account-intro">{t("Your profile is ready. ")}<Link to="/communities">{t("Explore your communities.")}</Link></p></div></header>
     <div className="account-settings-grid"><section className="settings-surface"><h2>{t('Account details')}</h2><div className="account-email"><span>{t("Email address")}</span><strong>{user.email}</strong><p className="field-hint">{t('Only you can see your account email.')}</p></div>
@@ -63,7 +64,7 @@ function Profile({ user }: { user: UserProfile }) {
       {update.isError && <p role="alert" className="form-error">{t(update.error.message)}</p>}
       {update.isSuccess && <p role="status" className="form-success">{t("Profile saved.")}</p>}
       <button className="primary-button" disabled={update.isPending || signOut.isPending}>{update.isPending ? t("Saving…") : t("Save profile")}</button>
-    </form></section><aside className="account-settings-aside"><section className="settings-surface"><h2>{t('Your public profile')}</h2><p className="field-hint">{t('Share your games, interests and what you are looking for with other signed-in users.')}</p><Link className="secondary-button profile-edit-link" to={`/profiles/${user.id}`}>{t('Edit games, interests and profile details')}<ArrowRight size={18} aria-hidden="true" /></Link></section>
+    </form></section><aside className="account-settings-aside"><section className="settings-surface"><h2>{t('Your public profile')}</h2><p className="field-hint">{t('Change your avatar, cover, games and interests. Signed-in users can see your profile.')}</p><Link className="secondary-button profile-edit-link" to={`/profiles/${user.id}`}>{t('Edit games, interests and profile details')}<ArrowRight size={18} aria-hidden="true" /></Link></section>
     <section className="settings-surface"><h2>{t('Account security')}</h2><Link className="settings-text-link" to="/forgot-password">{t('Forgot your password?')}</Link><div className="account-security"><ShieldCheck size={17} aria-hidden="true" /><span>{t("Sign out when you finish on a shared device.")}</span></div>
     {signOut.isError && <p role="alert" className="form-error">{t(signOut.error.message)}</p>}
     <button className="sign-out-button" onClick={() => signOut.mutate()} disabled={signOut.isPending || update.isPending}><LogOut size={16} aria-hidden="true" />{signOut.isPending ? t("Signing out…") : t("Sign out")}</button></section>

@@ -24,6 +24,7 @@ public sealed class VoiceRoomBinding
 
 public sealed class VoiceLease
 {
+    public DateTimeOffset? LastSoundAt { get; set; }
     public Guid ChannelId { get; set; }
     public Guid? MoveTo { get; set; }
     public DateTimeOffset? MoveUntil { get; set; }
@@ -60,6 +61,7 @@ public sealed class RetiredVoiceRoom
 }
 
 public sealed record JoinVoiceRequest(Guid ClientRequestId);
+public sealed record SoundboardRequest(Guid LeaseId, string Sound);
 public sealed record VoiceLeaseRequest(Guid LeaseId);
 public sealed record VoiceJoinDto(string LeaseId, string Identity, string Generation, string Url, string Token, DateTimeOffset ExpiresAt, bool CanSpeak = true, bool CanShareScreen = false, bool CanUseCamera = false);
 public sealed record VoiceMemberDto(string Identity, string DisplayName, bool SpeakingAllowed, int AudioTracks);

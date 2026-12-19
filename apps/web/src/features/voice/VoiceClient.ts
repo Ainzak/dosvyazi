@@ -1,3 +1,4 @@
+import { callApi as fetchClip } from '../../api/http';
 import { allowGameCue } from '../games/gamingMode';
 import { AdaptiveMedia, loadLimits, saveLimits, validBudget } from './adaptiveMedia';
 import type { MediaLimits, VideoPolicy } from './adaptiveMedia';
@@ -5,7 +6,7 @@ import { callState, endCall, heartbeatCall, joinCall } from '../../api/directCal
 import { DisconnectReason, LocalVideoTrack, ParticipantEvent, Room, RoomEvent, Track } from 'livekit-client';
 import type { LocalAudioTrack, LocalTrack, Participant, RemoteAudioTrack, RemoteVideoTrack } from 'livekit-client';
 import { AudioActivity } from './AudioActivity';
-import { savedVoiceSounds, saveVoiceSounds, VoiceSounds } from './VoiceSounds';
+import { boardEnabled, effects, type Effect, savedVoiceSounds, saveVoiceSounds, VoiceSounds } from './VoiceSounds';
 import { microphoneFailure } from './microphoneFailure';
 import { qualityPublishOptions, savedMediaQuality, savedScreenContent, screenAudioPublishOptions, screenIntent, screenProfiles, validQuality, videoConstraints } from './mediaQuality';
 import { captureScreen } from './screenCapture';
@@ -18,7 +19,7 @@ import { enhancedNoiseSupported, savedNoiseEngine, saveNoiseEngine } from './enh
 import type { NoiseEngine } from './enhancedNoise';
 import { defaultShortcuts, matchesShortcut, plainShortcut, sameShortcut, savedShortcuts, saveShortcuts, shortcutEditing, validShortcut } from './voiceShortcuts';
 import type { VoiceShortcut, VoiceShortcuts } from './voiceShortcuts';
-import { endVoice, getVoice, heartbeatVoice, joinVoice } from '../../api/voice';
+import { boardPath, playSound, endVoice, getVoice, heartbeatVoice, joinVoice } from '../../api/voice';
 import type { VoiceState } from '../../api/voice';
 import { ApiError } from '../../api/http';
 
@@ -28,7 +29,7 @@ export type VoiceSnapshot = {
   muted: boolean; deafened: boolean; joinMuted: boolean; joinDeafened: boolean; input: string; output: string; canSpeak: boolean;
   devices: MediaDeviceInfo[]; participants: VoiceState['participants']; speakers: string[]; changingAudio: boolean;
   microphones: Record<string, 'enabled' | 'muted'>;
-  playbackBlocked: boolean; startingPlayback: boolean; volume: number; voiceSounds: boolean;
+  playbackBlocked: boolean; startingPlayback: boolean; volume: number; voiceSounds: boolean; soundboard: boolean;
   noiseSuppression: boolean; noiseSuppressionSupported: boolean; noiseSuppressionApplied: boolean | null;
   changingNoiseSuppression: boolean; noiseSuppressionError: string | null;
   noiseEngine: NoiseEngine; enhancedNoiseSupported: boolean; enhancedNoiseApplied: boolean; enhancedStarting: boolean; enhancedNoiseError: string | null;
@@ -80,7 +81,7 @@ function enhancedFailure(error: unknown) {
 }
 const microphoneIsLive = (track: LocalAudioTrack) => track.mediaStreamTrack.readyState === 'live';
 const initial = (): VoiceSnapshot => ({ guestPage: false, closingAt: null, call: null, conversation: null, community: null, channel: null, identity: null, name: '', status: 'Disconnected', error: null,
-  muted: true, deafened: false, ...savedJoin(), inputGain: savedInputGain('default'), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(), voiceSounds: savedVoiceSounds(),
+  muted: true, deafened: false, ...savedJoin(), inputGain: savedInputGain('default'), input: 'default', output: 'default', canSpeak: true, devices: [], participants: [], speakers: [], microphones: {}, changingAudio: false, playbackBlocked: false, startingPlayback: false, volume: savedVolume(), voiceSounds: savedVoiceSounds(), soundboard: boardEnabled(),
   noiseSuppression: savedNoiseSuppression(), noiseSuppressionSupported: navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression === true,
   noiseSuppressionApplied: null, changingNoiseSuppression: false, noiseSuppressionError: null,
   noiseEngine: savedNoiseEngine(), enhancedNoiseSupported: enhancedNoiseSupported(), enhancedNoiseApplied: false, enhancedStarting: false, enhancedNoiseError: null,
@@ -120,6 +121,7 @@ export class VoiceClient {
   private nativeWatchdog: ReturnType<typeof setTimeout> | undefined;
   private speakerSubscriptions = new Map<Participant, () => void>();
   private activity: AudioActivity | undefined;
+  private soundSeq = 0;
   private sounds = new VoiceSounds();
   private announcedJoin = false;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -215,6 +217,7 @@ export class VoiceClient {
   private online = () => { if (this.value.community || this.value.call) { this.update({ status: 'Reconnecting' }); void this.poll(); } };
   private deviceChange = () => { void this.devices(); };
   private disconnect() {
+    this.soundSeq++; this.sounds.stopClip();
     const old = this.room; this.room = undefined;
     this.pttIntent++; this.ptt?.dispose(); this.ptt = undefined; this.pttOpening = false; this.pttKeyboardHeld = false; this.nativeHeld = false; clearTimeout(this.nativeWatchdog);
     this.enhancedIntent++; this.enhanced?.dispose(); this.enhanced = undefined;
@@ -270,15 +273,57 @@ export class VoiceClient {
     } else this.update({ error: error instanceof ApiError ? error.message : 'Voice connection failed. Check your network and try again.', status: 'Connection interrupted' });
   }
 
+  enableBoard(enabled: boolean) {
+    this.soundSeq++; this.sounds.stopClip();
+    this.update({ soundboard: enabled });
+    try { localStorage.setItem('dosvyazi-soundboard', enabled ? 'on' : 'off'); } catch { /* Session only. */ }
+    if (enabled) this.sounds.unlock();
+    else if (!this.value.voiceSounds) this.sounds.close();
+  }
+
+  async sendEffect(sound: string) {
+    const { community, channel, status, canSpeak, deafened } = this.value;
+    if (!community || !this.lease || !canSpeak || deafened || status !== 'Connected') throw new Error('Voice session ended. Rejoin the room.');
+    this.prepareVoiceSounds();
+    await playSound(community, this.lease, sound, channel ?? community);
+    return Date.now() + 5000;
+  }
+
+  private async receiveEffect(room: Room, bytes: Uint8Array) {
+    const state = this.value;
+    if (this.room !== room || !state.community || state.status !== 'Connected' || state.deafened ||
+        !state.soundboard || bytes.length > 128) return;
+    try {
+      const { sound, sender } = JSON.parse(new TextDecoder().decode(bytes));
+      if (typeof sound !== 'string' || typeof sender !== 'string') return;
+      const remote = sender !== room.localParticipant.identity;
+      if ((remote && !room.remoteParticipants.has(sender)) || !allowGameCue('soundboard', remote)) return;
+      const level = state.participantAudio[sender];
+      if (level?.muted || !state.volume || level?.volume === 0) return;
+      const seq = ++this.soundSeq;
+      const volume = state.volume * (level?.volume ?? 100) / 100;
+      if (Object.hasOwn(effects, sound)) {
+        this.sounds.stopClip();
+        await this.sounds.play(sound as Effect, state.output, volume, true);
+      } else if (/^[0-9a-f]{32}$/i.test(sound)) {
+        const response = await fetchClip(boardPath(state.community, state.channel ?? state.community) + '/' + sound, {}, 3500);
+        if (!response.ok) return;
+        await this.sounds.playClip(await response.arrayBuffer(), state.output, volume, () =>
+          seq === this.soundSeq && this.room === room && this.value.status === 'Connected' && !this.value.deafened &&
+          this.value.soundboard && !this.value.participantAudio[sender]?.muted);
+      }
+    } catch { /* Ignore malformed packets. */ }
+  }
+
   prepareVoiceSounds() {
-    if (this.value.voiceSounds) this.sounds.unlock();
+    if (this.value.voiceSounds || this.value.soundboard) this.sounds.unlock();
   }
 
   voiceSounds(enabled: boolean) {
     saveVoiceSounds(enabled);
     this.update({ voiceSounds: enabled });
     if (enabled) this.prepareVoiceSounds();
-    else this.sounds.close();
+    else if (!this.value.soundboard) this.sounds.close();
   }
 
   private playVoiceSound(sound: 'closing' | 'join' | 'leave' | 'mute' | 'unmute', otherParticipant = false) {
@@ -322,6 +367,9 @@ export class VoiceClient {
       const room = new Room({ adaptiveStream: true, dynacast: true }); this.room = room;
       this.activity = new AudioActivity(() => this.syncSpeakers(room));
       this.observeSpeakers(room, room.localParticipant);
+      room.on(RoomEvent.DataReceived, (bytes, participant, _kind, topic) => {
+        if (!participant && topic === 'dosvyazi.sound.v1') void this.receiveEffect(room, bytes);
+      });
       room.on(RoomEvent.ParticipantConnected, participant => {
         if (this.room !== room) return;
         if (this.value.status === 'Connected') this.playVoiceSound('join', true);
@@ -356,7 +404,7 @@ export class VoiceClient {
       room.on(RoomEvent.TrackSubscriptionFailed, () => { if (this.room === room) this.update({ receivingError: 'A media subscription failed. Retry receiving or reconnect if it persists.' }); });
       room.on(RoomEvent.LocalTrackPublished, publication => { if (this.room === room && publication.source === Track.Source.Microphone && publication.track?.kind === Track.Kind.Audio) this.activity?.observe(publication.track as LocalAudioTrack); this.syncSpeakers(room); this.syncMedia(room); });
       room.on(RoomEvent.LocalTrackUnpublished, publication => { if (publication.track?.kind === Track.Kind.Audio) this.activity?.remove(publication.track as LocalAudioTrack); this.syncSpeakers(room); this.syncMedia(room); });
-      const interrupt = () => { if (this.room === room) { this.releasePtt(); this.stopMedia(room); this.update({ status: 'Reconnecting', speakers: [] }); } };
+      const interrupt = () => { if (this.room === room) { this.soundSeq++; this.sounds.stopClip(); this.releasePtt(); this.stopMedia(room); this.update({ status: 'Reconnecting', speakers: [] }); } };
       room.on(RoomEvent.Reconnecting, interrupt);
       room.on(RoomEvent.SignalReconnecting, interrupt);
       room.on(RoomEvent.Reconnected, () => { if (this.room === room) { this.update({ status: 'Connected' }); this.applyReceiving(room); this.syncMedia(room); this.syncSpeakers(room); void this.poll(); } });
@@ -489,10 +537,12 @@ export class VoiceClient {
   inputPreference(id: string) { if (!this.room) this.update({ input: id, inputGain: savedInputGain(id) }); }
   participantLevel(identity: string, volume: number, muted: boolean) {
     if (!this.room?.remoteParticipants.has(identity) || !Number.isFinite(volume)) return;
+    if (muted || !volume) { this.soundSeq++; this.sounds.stopClip(); }
     this.update({ participantAudio: { ...this.value.participantAudio, [identity]: { volume: Math.max(0, Math.min(100, volume)), muted } } });
     this.applyPlayback();
   }
   private applyPlayback() {
+    if (this.value.deafened || !this.value.volume) { this.soundSeq++; this.sounds.stopClip(); }
     for (const { element, participant, source } of this.audio.values()) {
       const level = source === Track.Source.Microphone ? this.value.participantAudio[participant.identity] : undefined;
       const screen = participant.getTrackPublication(Track.Source.ScreenShare);

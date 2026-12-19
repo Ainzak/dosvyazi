@@ -58,6 +58,42 @@ public sealed partial class VoiceTests(AccountsDatabase storage) : IClassFixture
     }
 
     [Fact]
+    public async Task SoundboardRequiresAdminForChangesAndCurrentSpeakingLeaseForPlays()
+    {
+        var voice = new FakeVoice();
+        await using var host = Factory(voice);
+        using var owner = host.CreateClient(); using var member = host.CreateClient(); using var outside = host.CreateClient();
+        await Register(owner); await Register(member); await Register(outside);
+        var community = await Create(owner); await AddMember(owner, member, community);
+        var path = Path(community, "/soundboard");
+        async Task<HttpResponseMessage> Add(HttpClient client, int size)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path + "/clips");
+            request.Headers.Add("X-CSRF-TOKEN", (await client.GetFromJsonAsync<CsrfResponse>("/api/v1/account/csrf"))!.RequestToken);
+            request.Content = new MultipartFormDataContent { { new StringContent("Chime"), "name" }, { new ByteArrayContent(new byte[size]), "audio", "sound.pcm" } };
+            return await client.SendAsync(request);
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await Add(member, 4800)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Add(owner, 240002)).StatusCode);
+        var item = (await (await Add(owner, 4800)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<SoundItem>())!;
+        Assert.Equal(item, await (await Add(owner, 4800)).Content.ReadFromJsonAsync<SoundItem>());
+        Assert.False((await member.GetFromJsonAsync<SoundList>(path))!.CanManage);
+        var file = path + "/" + item.Id;
+        Assert.Equal(HttpStatusCode.NotFound, (await outside.GetAsync(file)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(member, file, null, "DELETE")).StatusCode);
+        var grant = await Grant(member, community);
+        var cmd = new SoundboardRequest(Guid.Parse(grant.LeaseId), item.Id.ToString("N"));
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(owner, path, cmd)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Send(member, path, cmd with { Sound = "unlisted" })).StatusCode);
+        voice.Actual.Add(new(grant.Identity, true, 0));
+        Assert.Equal(HttpStatusCode.OK, (await Send(member, path, cmd)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Send(member, path, cmd)).StatusCode);
+        (await Send(owner, file, null, "DELETE")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(file)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(member, path, cmd)).StatusCode);
+    }
+
+    [Fact]
     public async Task PasswordResetRevokesVoiceLeaseAndRequestsDurableTransition()
     {
         await using var host = Factory(new FakeVoice()); using var client = host.CreateClient();
@@ -454,6 +490,7 @@ public sealed partial class VoiceTests(AccountsDatabase storage) : IClassFixture
         public List<Guid> Removed { get; } = [];
         public VoiceGrant CreateGrant(VoiceRoom room, Guid identity, bool canSpeak, bool canShareScreen = false, bool canUseCamera = false) { LastCanSpeak = canSpeak; LastCanShareScreen = canShareScreen; LastCanUseCamera = canUseCamera; if (Signed) { using var http = new HttpClient(); return new LiveKitGateway(http, new Uri("http://127.0.0.1:7880"), "test_key", Secret).CreateGrant(room, identity, canSpeak, canShareScreen, canUseCamera); } return new($"synthetic-{room.Name}-{identity:N}", DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60)); }
         private Task Check() => Fail ? Task.FromException(new VoiceGatewayException()) : Task.CompletedTask;
+        public Task SendSoundAsync(VoiceRoom room, Guid identity, string sound, CancellationToken ct) => Check();
         public Task CreateRoomAsync(VoiceRoom room, CancellationToken ct) => Check();
         public async Task DeleteRoomAsync(VoiceRoom room, CancellationToken ct) { await Check(); Deleted.Add(room.Name); }
         public async Task<IReadOnlyList<VoiceParticipant>> ParticipantsAsync(VoiceRoom room, CancellationToken ct) { await Check(); return Unknown ? [new("unknown", true, 1)] : Actual.ToArray(); }

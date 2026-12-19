@@ -8,6 +8,7 @@ const root = (id: string, channel = id) => `/api/v1/communities/${id}/voice${cha
 export const getVoice = async (id: string, signal?: AbortSignal, leaseId?: string, channel = id) => readJson<VoiceState>(await callApi(root(id, channel) + (leaseId ? `?leaseId=${encodeURIComponent(leaseId)}` : ''), signal ? { signal } : {}));
 export const joinVoice = (id: string, clientRequestId: string, channel = id) => mutateApi<VoiceJoin>(`${root(id, channel)}/join`, 'POST', { clientRequestId });
 export const endVoice = (id: string, leaseId: string, channel = id) => mutateApi<VoiceState>(`${root(id, channel)}/leave`, 'POST', { leaseId });
+export const playSound = (id: string, leaseId: string, sound: string, channel = id) => mutateApi<boolean>(root(id, channel) + '/soundboard', 'POST', { leaseId, sound });
 export const heartbeatVoice = (id: string, leaseId: string, channel = id) => mutateApi<boolean>(`${root(id, channel)}/heartbeat`, 'POST', { leaseId });
 export const disconnectVoice = (id: string, leaseId: string, channel = id) => mutateApi<boolean>(`${root(id, channel)}/disconnect`, 'POST', { leaseId });
 
@@ -23,3 +24,5 @@ export const roomControls = (id: string, channel: string) => {
     move: (leaseId: string, destination: string) => mutateApi<boolean>(path + '/move', 'POST', { leaseId, destination }),
   };
 };
+
+export const boardPath = (community: string, channel: string) => root(community, channel) + '/soundboard';

@@ -20,3 +20,10 @@ public sealed class UserSession
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
 }
+
+public sealed class ProfileImage
+{
+    public Guid UserId { get; set; }
+    public string Kind { get; set; } = "";
+    public byte[] Png { get; set; } = [];
+}

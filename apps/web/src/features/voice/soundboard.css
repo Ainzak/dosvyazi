@@ -1,0 +1,31 @@
+.soundboard {
+  margin: auto; width: min(94vw, 416px); max-height: 88dvh; padding: 20px; box-sizing: border-box;
+  background: var(--dv-sidebar); color: var(--dv-text); border: 1px solid var(--dv-line); border-radius: 16px;
+}
+.soundboard::backdrop { background: #0009; }
+.soundboard header, .soundboard label { display: flex; align-items: center; gap: 10px; }
+.soundboard header { justify-content: space-between; }
+.soundboard h2 { margin: 0; font-size: 1.25rem; }
+.soundboard p { margin: 12px 0; color: var(--dv-muted); font-size: .9rem; }
+.soundboard [role=alert] { color: var(--dv-danger); }
+.soundboard input { accent-color: var(--dv-accent); width: 18px; height: 18px; }
+.sound-pads { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.sound-pads button {
+  display: grid; justify-items: center; align-content: center; gap: 8px; padding: 6px; min-height: 88px;
+  font: inherit; font-size: .9rem; overflow-wrap: anywhere; cursor: pointer; color: var(--dv-text);
+  border-radius: 12px; background: var(--dv-raised); border: 1px solid transparent;
+}
+.sound-pads svg { color: var(--dv-accent); }
+.sound-pads button:enabled:hover { border-color: var(--dv-accent); }
+.sound-pads button:disabled { opacity: .6; cursor: default; }
+
+.soundboard h3 { margin: 18px 0 8px; font-size: 1rem; }
+.clip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.clip-row button:first-child { flex: 1; min-width: 90px; overflow-wrap: anywhere; }
+.soundboard .clip-editor, .soundboard .clip-editor fieldset, .soundboard .clip-editor label {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; border: 0; min-width: 0; margin: 0;
+}
+.soundboard .clip-editor { margin-top: 16px; }
+.soundboard .clip-editor input, .clip-editor canvas { width: 100%; box-sizing: border-box; }
+.clip-editor input[type=text] { padding: 10px; border-radius: 8px; border: 1px solid var(--dv-line); background: var(--dv-ink); color: var(--dv-text); }
+.clip-editor canvas { background: var(--dv-ink); border-radius: 6px; }

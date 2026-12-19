@@ -29,3 +29,9 @@ PostgreSQL maintains a generated `tsvector` and GIN index over message text. The
 `PUT /api/v1/profiles/me` edits only the authenticated account's plain-text fields. About is limited to 1000 characters; Interests/Games/LookingFor each to 500. Games and interests are manually entered; no asset catalog, scraping, activity tracking or matchmaking. Empty fields have a visible placeholder. Existing display-name editing and new detail updates share a database writer lock so concurrent saves preserve separate fields. Both use current authentication/CSRF/same-origin protection. Profile/query caches are keyed by viewer identity and cleared across session changes.
 
 Existing invitation management, account display-name/password recovery, interface language and saved voice output-volume settings complete their corresponding M5 baseline workflows. Voice recordings, redesigned visuals and broader profile/catalog imports remain separate future assignments. The metadata migration is additive; normal startup still does not migrate automatically. Shared deployment requires explicit authorization and the documented private-file directory ownership and backups.
+
+## Profile images
+
+Use **My account** to open your public profile. Change the avatar and cover independently. Choose PNG, JPEG or WebP up to 10 MiB and 32 megapixels, adjust the zoom and position, then save. The circular preview shows the avatar crop. Saved images are visible to signed-in users. Removing an avatar restores the initials or default icon and leaves the cover unchanged.
+
+The browser sends only the selected pixels as RGBA, 160 × 160 for an avatar or 720 × 240 for a cover. The API validates the exact byte count and constructs a PNG without original file metadata. Separate image rows are replaced on update and deleted with the account. The application loads avatars for visible chat authors and members on demand.

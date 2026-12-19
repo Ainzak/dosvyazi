@@ -116,6 +116,24 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("App.Api.Features.Accounts.ProfileImage", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)");
+
+                    b.Property<byte[]>("Png")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("UserId", "Kind");
+
+                    b.ToTable("ProfileImage");
+                });
+
             modelBuilder.Entity("App.Api.Features.Accounts.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2637,6 +2655,32 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("ThreadCommands");
                 });
 
+            modelBuilder.Entity("App.Api.Features.Voice.CommunitySound", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<byte[]>("Pcm")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommunityId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CommunitySound");
+                });
+
             modelBuilder.Entity("App.Api.Features.Voice.RetiredVoiceRoom", b =>
                 {
                     b.Property<Guid>("RoomId")
@@ -2718,6 +2762,9 @@ namespace App.Api.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("Generation")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("LastSoundAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("MoveTo")
                         .HasColumnType("uuid");
@@ -3146,6 +3193,15 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
                     b.ToTable("OpenIddictTokens", (string)null);
+                });
+
+            modelBuilder.Entity("App.Api.Features.Accounts.ProfileImage", b =>
+                {
+                    b.HasOne("App.Api.Features.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("App.Api.Features.Accounts.UserSession", b =>
@@ -4044,6 +4100,15 @@ namespace App.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ThreadId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("App.Api.Features.Voice.CommunitySound", b =>
+                {
+                    b.HasOne("App.Api.Features.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

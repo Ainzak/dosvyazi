@@ -36,7 +36,9 @@ public sealed class VoiceGatewayTests
         var gateway = new LiveKitGateway(http, new Uri("http://127.0.0.1:7880"), "test_key", Secret);
         var room = new VoiceRoom(Guid.NewGuid(), 2);
         var identity = Guid.NewGuid();
+        var before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var grant = gateway.CreateGrant(room, identity, canSpeak);
+        var after = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(grant.Token);
         using var video = JsonDocument.Parse(jwt.Claims.Single(c => c.Type == "video").Value);
         var permissions = video.RootElement;
@@ -53,7 +55,7 @@ public sealed class VoiceGatewayTests
         Assert.Equal(canSpeak ? ["microphone"] : Array.Empty<string>(),
             permissions.GetProperty("canPublishSources").EnumerateArray().Select(item => item.GetString()).ToArray());
         Assert.Equal(grant.ExpiresAt.UtcDateTime, jwt.ValidTo);
-        Assert.InRange((grant.ExpiresAt - DateTimeOffset.UtcNow).TotalSeconds, 58, 60);
+        Assert.InRange(grant.ExpiresAt.ToUnixTimeSeconds(), before + 60, after + 60);
         Assert.Throws<ArgumentException>(() => gateway.CreateGrant(default, identity, true));
         Assert.Throws<ArgumentException>(() => gateway.CreateGrant(room, Guid.Empty, true));
     }

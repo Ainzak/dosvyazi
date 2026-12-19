@@ -43,6 +43,15 @@ public sealed class LiveKitGateway : IVoiceGateway
         return new(token, expiresAt);
     }
 
+    public async Task SendSoundAsync(VoiceRoom room, Guid identity, string sound, CancellationToken ct)
+    {
+        var data = JsonSerializer.SerializeToUtf8Bytes(new { sender = identity.ToString("N"), sound });
+        using var result = await CallAsync("SendData", room, new
+        {
+            room = room.Name, data, kind = "RELIABLE", topic = "dosvyazi.sound.v1"
+        }, true, ct);
+    }
+
     public async Task CreateRoomAsync(VoiceRoom room, CancellationToken cancellationToken)
     {
         using var result = await CallAsync("CreateRoom", room, new
@@ -63,7 +72,7 @@ public sealed class LiveKitGateway : IVoiceGateway
         {
             var identity = item.GetProperty("identity").GetString() ?? "";
             var canPublish = item.TryGetProperty("permission", out var permissions) &&
-                permissions.TryGetProperty("canPublish", out var publish) && publish.GetBoolean();
+                (permissions.TryGetProperty("canPublish", out var publish) || permissions.TryGetProperty("can_publish", out publish)) && publish.GetBoolean();
             var tracks = item.TryGetProperty("tracks", out var list)
                 ? list.EnumerateArray().Count(track => track.TryGetProperty("type", out var type) && type.GetString() == "AUDIO") : 0;
             participants.Add(new(identity, canPublish, tracks));

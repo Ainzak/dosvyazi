@@ -23,6 +23,24 @@ public sealed class VoiceController(VoiceService voice) : ControllerBase
     public Task<ActionResult<VoiceJoinDto>> Join(Guid id, JoinVoiceRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) => Execute(() => voice.JoinAsync(id, request, User, ct, channelId));
     [HttpPost("leave"), EnableRateLimiting("community-commands")]
     public Task<ActionResult<VoiceStateDto>> Leave(Guid id, VoiceLeaseRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) => Execute(() => voice.LeaveAsync(id, request, User, ct, channelId));
+    [HttpGet("soundboard")]
+    public Task<ActionResult<SoundList>> Sounds(Guid id, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.ListSounds(id, channelId ?? id, User, ct));
+    [HttpGet("soundboard/{soundId:guid}")]
+    public async Task<IActionResult> Sound(Guid id, Guid soundId, CancellationToken ct, [FromRoute] Guid? channelId = null)
+    {
+        try { return File(await voice.GetSound(id, channelId ?? id, soundId, User, ct), "application/octet-stream"); }
+        catch (CommunityFailure error) { return Problem(statusCode: error.Status, title: error.Message); }
+    }
+    [HttpPost("soundboard/clips"), EnableRateLimiting("attachment-uploads"), RequestSizeLimit(250000)]
+    public Task<ActionResult<SoundItem>> AddSound(Guid id, [FromForm] string name, IFormFile audio, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.AddSound(id, channelId ?? id, name, audio, User, ct));
+    [HttpDelete("soundboard/{soundId:guid}"), EnableRateLimiting("community-commands")]
+    public Task<ActionResult<bool>> DeleteSound(Guid id, Guid soundId, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.DeleteSound(id, channelId ?? id, soundId, User, ct));
+    [HttpPost("soundboard"), EnableRateLimiting("community-commands"), RequestSizeLimit(1024)]
+    public Task<ActionResult<bool>> PlaySound(Guid id, SoundboardRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) =>
+        Execute(() => voice.PlaySoundAsync(id, request, User, ct, channelId));
     [HttpPost("heartbeat"), EnableRateLimiting("community-commands")]
     public Task<ActionResult<bool>> Heartbeat(Guid id, VoiceLeaseRequest request, CancellationToken ct, [FromRoute] Guid? channelId = null) => Execute(() => voice.HeartbeatAsync(id, request, User, ct, channelId));
     [HttpPost("disconnect"), EnableRateLimiting("community-commands")]

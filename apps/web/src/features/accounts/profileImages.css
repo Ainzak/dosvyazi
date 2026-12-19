@@ -1,0 +1,28 @@
+.profile-images { margin-block: 16px; }
+.profile-cover {
+  aspect-ratio: 3; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse at 82% 25%, #7ac6b1 0%, transparent 52%), linear-gradient(140deg, #293d62, #255753);
+}
+.profile-portrait {
+  position: relative; margin: -42px 0 10px 16px; display: grid; place-items: center;
+  width: 88px; height: 88px; border: 4px solid var(--dv-sidebar); border-radius: 50%;
+  color: var(--dv-accent); background: var(--dv-raised); overflow: hidden;
+}
+.profile-avatar-inner { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.profile-picture { width: 100%; height: 100%; object-fit: cover; display: block; }
+.picture-actions, .picture-actions > div, .picture-actions button { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picture-actions { margin-block: 10px; }
+.picture-actions > div { flex-direction: column; }
+.picture-remove { background: transparent; color: var(--dv-danger); border: none; padding: 6px; cursor: pointer; }
+.picture-editor {
+  box-sizing: border-box; margin: auto; width: min(94vw, 490px); max-height: 90dvh; overflow-y: auto;
+  border: 1px solid var(--dv-line); background: var(--dv-sidebar); color: var(--dv-text); padding: 20px; border-radius: 14px;
+}
+.picture-editor::backdrop { background: #000a; }
+.picture-editor h2 { font-size: 1.25rem; margin: 0; }
+.picture-editor input { max-width: 100%; accent-color: var(--dv-accent); }
+.picture-editor fieldset { display: grid; gap: 12px; min-width: 0; border: none; padding: 0; margin: 18px 0; }
+.picture-editor fieldset label { display: grid; gap: 8px; }
+.picture-editor canvas { justify-self: center; max-width: 100%; background: var(--dv-ink); }
+.picture-editor .crop-round { border-radius: 50%; }
+.picture-editor .picture-actions { justify-content: flex-end; }

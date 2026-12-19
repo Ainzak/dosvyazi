@@ -82,6 +82,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<App.Api.Features.Voice.CommunitySound>(sound =>
+        {
+            sound.HasOne<App.Api.Features.Communities.Community>().WithMany().HasForeignKey(x => x.CommunityId);
+            sound.HasIndex(x => new { x.CommunityId, x.Name }).IsUnique();
+            sound.Property(x => x.Name).HasMaxLength(40);
+        });
+        builder.Entity<ProfileImage>(image =>
+        {
+            image.HasKey(x => new { x.UserId, x.Kind });
+            image.Property(x => x.Kind).HasMaxLength(6);
+            image.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        });
         GameModel.Configure(builder);
         App.Api.Features.Stickers.StickerModel.Configure(builder);
         DirectModel.Configure(builder);
